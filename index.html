@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (離線完整版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V9 手機觸控版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -594,6 +594,73 @@
       border-top-color: #fb7185;
     }
 
+    /* V9：觸控輸入（手機／平板） */
+    .viewport, .stage, .bracket-handle, .cell-hole, .preset-tile, .preview-canvas-wrap {
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+    button, .btn-label {
+      touch-action: manipulation;
+    }
+    .tool-mode-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-input);
+    }
+    .tool-mode-bar .mode-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      padding: 0 2px 0 5px;
+      white-space: nowrap;
+    }
+    .tool-mode-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    /* 電芯孔的透明感應區：視覺維持 22px，手指感應區放大到約 40px */
+    .cell-hole::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 40px;
+      height: 40px;
+      transform: translate(-50%, -50%);
+    }
+    @media (pointer: coarse) {
+      .bracket-handle {
+        height: 44px;
+        font-size: 13px;
+        padding: 0 10px;
+      }
+      .bracket-mini-btn {
+        padding: 8px 11px;
+        font-size: 15px;
+        line-height: 1;
+        border-radius: 6px;
+      }
+      .canvas-bar button, .tool-mode-btn {
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      .topbar button, .topbar .btn-label {
+        min-height: 40px;
+        padding: 8px 12px;
+      }
+      .preset-tile {
+        padding: 10px 6px;
+      }
+      .brush-row {
+        padding: 10px 8px;
+      }
+    }
+
     @media (max-width: 1024px) {
       html, body {
         overflow: auto;
@@ -667,7 +734,7 @@
         <div class="panel-scroll">
           <div class="preview-card">
             <div class="preview-top">
-              <div id="previewDropWrap" class="preview-canvas-wrap" draggable="true" title="拖曳此縮圖至中央畫布拼裝">
+              <div id="previewDropWrap" class="preview-canvas-wrap" title="拖曳此縮圖至中央畫布拼裝，或點一下再點畫布放置">
                 <canvas id="previewCanvas" width="84" height="84"></canvas>
               </div>
               <div style="min-width:0;flex:1">
@@ -693,9 +760,10 @@
 
           <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
             <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
-            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）。</div>
+            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）；手機上點一下零件再點畫布也可放置。</div>
             <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
             <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
+            <div>• 手機／平板：上方工具列切換「移動／塗色／框選／擦除」模式；單指操作、雙指平移與縮放畫布。</div>
           </div>
         </div>
       </aside>
@@ -716,6 +784,14 @@
             <span id="summaryText">支架: 0 塊 · 總孔位: 0 · 可用: 0 · 電芯: 0</span>
           </div>
           <div class="toolbar-group">
+            <div id="toolModeBar" class="tool-mode-bar" role="group" aria-label="觸控工具模式">
+              <span class="mode-label">工具</span>
+              <button id="toolMoveBtn" type="button" class="tool-mode-btn active" title="移動支架、平移畫布（單指拖空白處平移，雙指縮放）">✋ 移動</button>
+              <button id="toolPaintBtn" type="button" class="tool-mode-btn" title="手指滑過電芯孔連續塗色">🖌 塗色</button>
+              <button id="toolMarqueeBtn" type="button" class="tool-mode-btn" title="拖曳框選批量著色">▦ 框選</button>
+              <button id="toolEraseBtn" type="button" class="tool-mode-btn" title="手指滑過清除電芯">🧽 擦除</button>
+            </div>
+            <button id="rotateSelectedBtn" type="button" title="旋轉已選取的支架 90°">↻ 旋轉已選支架</button>
             <button id="fitBtn" type="button">適應畫面</button>
             <button id="alignBtn" type="button">置中對齊</button>
             <button id="zoomOutBtn" type="button">−</button>
@@ -762,7 +838,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（離線完整版）</span>
+      <span id="statusText">就緒（V9 手機觸控版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -786,7 +862,8 @@
       ];
 
       const CELL_PITCH = 28;
-      const HEADER_H = 24;
+      // V9：觸控裝置把手加高（44px），讓手指好抓；版面幾何計算共用此常數
+      const HEADER_H = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? 44 : 24;
       const SNAP_GRID = 1;
 
       const state = {
@@ -808,6 +885,12 @@
         paintErase: false,
         marqueeSelect: null, // { startX, startY, curX, curY }
         draggingBracket: null,
+        toolMode: "move", // V9：move | paint | marquee | erase（觸控主用；滑鼠左鍵照舊塗色、Shift 框選、右鍵擦除）
+        pendingPlace: false, // V9：已在零件庫點選支架，等點畫布放置
+        libraryDrag: null, // V9：{ idx, pointerId, moved, startX, startY }
+        panGesture: null, // V9：{ pointerId, startX, startY, startScrollLeft, startScrollTop, moved }
+        pinch: null, // V9：雙指縮放狀態
+        activePointers: new Map(), // V9：viewport 上作用中的 pointerId -> { x, y }
         orderMode: null,     // null | 'bracket' | 'series'
         orderSequence: []
       };
@@ -928,7 +1011,6 @@
         state.library.forEach((libItem, idx) => {
           const tile = document.createElement("div");
           tile.className = "preset-tile" + (idx === state.selectedLibIndex ? " active" : "");
-          tile.draggable = true;
 
           const miniCanvas = document.createElement("canvas");
           miniCanvas.width = 48;
@@ -950,13 +1032,12 @@
             renderLibrary();
           });
 
-          tile.addEventListener("dragstart", (e) => {
-            state.selectedLibIndex = idx;
-            renderLibrary();
-            if (e.dataTransfer) {
-              e.dataTransfer.setData("text/plain", String(idx));
-              e.dataTransfer.effectAllowed = "copy";
-            }
+          // V9：Pointer Events 拖曳（滑鼠＋觸控通用，取代手機不支援的 HTML5 拖放）。
+          // 注意：這裡不呼叫 renderLibrary()，避免拖曳中途把被拖的 tile 銷毀。
+          tile.addEventListener("pointerdown", (e) => {
+            if (e.pointerType === "mouse" && e.button !== 0) return;
+            state.libraryDrag = { idx, pointerId: e.pointerId, moved: false, startX: e.clientX, startY: e.clientY };
+            e.preventDefault();
           });
 
           grid.appendChild(tile);
@@ -1379,6 +1460,7 @@
           rotBtn.textContent = "↻";
           rotBtn.title = "旋轉 90°";
           rotBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+          rotBtn.addEventListener("pointerdown", (e) => e.stopPropagation()); // V9：觸控點按鈕不觸發把手拖曳
           rotBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             if (state.bracketsLocked) return;
@@ -1394,6 +1476,7 @@
           delBtn.textContent = "✕";
           delBtn.title = "移除支架";
           delBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+          delBtn.addEventListener("pointerdown", (e) => e.stopPropagation()); // V9：觸控點按鈕不觸發把手拖曳
           delBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             if (state.bracketsLocked) return;
@@ -1408,7 +1491,8 @@
           handle.appendChild(title);
           handle.appendChild(actions);
 
-          handle.addEventListener("mousedown", (e) => {
+          // V9：Pointer Events（滑鼠＋觸控通用），取代只吃滑鼠的 mousedown
+          handle.addEventListener("pointerdown", (e) => {
             if (e.button !== 0 || e.shiftKey) return;
             if (state.orderMode === "bracket") return;
             if (state.bracketsLocked) {
@@ -1436,6 +1520,10 @@
             for (let c = 0; c < cols; c++) {
               const hole = document.createElement("div");
               hole.className = "cell-hole";
+              // V9：滑動塗色時用 elementFromPoint 找孔位
+              hole.dataset.bracketUid = b.uid;
+              hole.dataset.r = String(r);
+              hole.dataset.c = String(c);
               const size = CELL_PITCH - 6;
               hole.style.width = `${size}px`;
               hole.style.height = `${size}px`;
@@ -1443,22 +1531,33 @@
               hole.style.top = `${(r + 0.5) * CELL_PITCH}px`;
               applyCellStyle(hole, b.cells[r][c]);
 
-              hole.addEventListener("mousedown", (e) => {
+              // V9：Pointer Events（滑鼠＋觸控通用）。觸控依上方工具模式決定行為；
+              // 滑鼠維持舊習慣：左鍵塗色、右鍵擦除，Shift 或框選模式交由 viewport 框選。
+              hole.addEventListener("pointerdown", (e) => {
                 // Shift + 左鍵交由 viewport 啟動框選
                 if (e.button === 0 && e.shiftKey) return;
-                e.preventDefault();
+                if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
+                if (e.pointerType !== "mouse" && e.button !== 0) return;
                 if (state.orderMode === "series") {
                   const val = b.cells[r][c];
                   if (val > 0) recordSeriesClick(val);
                   return;
                 }
                 if (state.orderMode === "bracket") return;
+                const isTouch = e.pointerType !== "mouse";
+                if (isTouch && state.toolMode === "marquee") return; // 交由 viewport 框選
+                e.preventDefault();
                 state.selectedBracketId = b.uid;
-                state.painting = true;
-                if (e.button === 2) {
+                if (e.button === 2 || state.toolMode === "erase") {
+                  state.painting = true;
                   state.paintErase = true;
                   paintCell(b, r, c, 0, hole);
-                } else if (e.button === 0) {
+                } else if (!isTouch && state.toolMode === "marquee") {
+                  return; // 交由 viewport 框選
+                } else if (isTouch && state.toolMode === "move") {
+                  renderBrackets(); // 觸控移動模式：點孔只選取支架，不塗色
+                } else {
+                  state.painting = true;
                   state.paintErase = false;
                   paintCell(b, r, c, state.activeBrush, hole);
                 }
@@ -1796,57 +1895,177 @@
         setStatus("已匯出 PNG 工程圖", false);
       }
 
+      /* ===================== V9：觸控工具模式、點放、雙指縮放 ===================== */
+      function setToolMode(mode) {
+        state.toolMode = mode;
+        state.pendingPlace = false;
+        const map = { move: "toolMoveBtn", paint: "toolPaintBtn", marquee: "toolMarqueeBtn", erase: "toolEraseBtn" };
+        Object.keys(map).forEach((key) => {
+          const btn = document.getElementById(map[key]);
+          if (btn) btn.classList.toggle("active", key === mode);
+        });
+        const hints = {
+          move: "移動模式：拖握把移支架，單指拖空白處平移畫布，雙指縮放。",
+          paint: "塗色模式：手指滑過電芯孔連續塗上目前筆刷。",
+          marquee: "框選模式：拖曳框選範圍，放開後批量著色為目前筆刷。",
+          erase: "擦除模式：手指滑過電芯孔清除。"
+        };
+        setStatus(hints[mode] || "", false);
+      }
+
+      function placeLibraryBracket(idx, clientX, clientY) {
+        if (state.bracketsLocked) {
+          setStatus("目前已鎖定支架，無法新增放置支架。", true);
+          return false;
+        }
+        const spec = state.library[idx] || state.library[0];
+        const { gx, gy } = clientToGrid(clientX, clientY);
+        const br = createBracket(spec, gx, gy, spec.rotation);
+        state.brackets.push(br);
+        state.selectedBracketId = br.uid;
+        renderBrackets();
+        renderBrushList();
+        setStatus(`已放置 ${spec.label} 支架於 (${gx}, ${gy})`, false);
+        return true;
+      }
+
+      function paintAtPoint(clientX, clientY) {
+        const el = document.elementFromPoint(clientX, clientY);
+        const holeEl = el ? el.closest(".cell-hole") : null;
+        if (!holeEl || !holeEl.dataset.bracketUid) return;
+        const b = state.brackets.find((item) => item.uid === holeEl.dataset.bracketUid);
+        if (!b) return;
+        const r = parseInt(holeEl.dataset.r, 10);
+        const c = parseInt(holeEl.dataset.c, 10);
+        if (!Number.isFinite(r) || !Number.isFinite(c)) return;
+        state.selectedBracketId = b.uid;
+        paintCell(b, r, c, state.paintErase ? 0 : state.activeBrush, holeEl);
+      }
+
+      function startPinch() {
+        const pts = Array.from(state.activePointers.values());
+        if (pts.length < 2) return;
+        const dx = pts[0].x - pts[1].x;
+        const dy = pts[0].y - pts[1].y;
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        state.draggingBracket = null;
+        state.painting = false;
+        state.paintErase = false;
+        state.panGesture = null;
+        if (state.marqueeSelect) {
+          state.marqueeSelect = null;
+          updateMarqueeBox();
+        }
+        hideGhost();
+        state.libraryDrag = null;
+        state.pinch = {
+          startDist: Math.max(1, Math.hypot(dx, dy)),
+          startZoom: state.zoom,
+          midClientX: midX,
+          midClientY: midY,
+          stagePt: clientToStagePx(midX, midY)
+        };
+      }
+
+      function updatePinch() {
+        const p = state.pinch;
+        if (!p) return;
+        const pts = Array.from(state.activePointers.values());
+        if (pts.length < 2) return;
+        const dx = pts[0].x - pts[1].x;
+        const dy = pts[0].y - pts[1].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 0) return;
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const vp = document.getElementById("viewport");
+        const rect = vp.getBoundingClientRect();
+        setZoom(p.startZoom * dist / p.startDist);
+        // 讓雙指中點下的 stage 座標盡量留在原地
+        vp.scrollLeft = rect.left + p.stagePt.x * state.zoom - midX;
+        vp.scrollTop = rect.top + p.stagePt.y * state.zoom - midY;
+      }
+
       /* ===================== 事件綁定與啟動 ===================== */
       function bindEvents() {
         const previewWrap = document.getElementById("previewDropWrap");
-        previewWrap.addEventListener("dragstart", (e) => {
-          if (e.dataTransfer) {
-            e.dataTransfer.setData("text/plain", String(state.selectedLibIndex));
-            e.dataTransfer.effectAllowed = "copy";
-          }
+        // V9：Pointer Events 拖曳預覽縮圖（滑鼠＋觸控通用）
+        previewWrap.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          state.libraryDrag = { idx: state.selectedLibIndex, pointerId: e.pointerId, moved: false, startX: e.clientX, startY: e.clientY };
+          e.preventDefault();
         });
 
         const vp = document.getElementById("viewport");
-        vp.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          const spec = state.library[state.selectedLibIndex] || state.library[0];
-          const { gx, gy } = clientToGrid(e.clientX, e.clientY);
-          showGhost(gx, gy, spec);
-        });
+        // V9：禁止長按叫出系統選單（手機長按否則會跳出複製／放大鏡）
+        vp.addEventListener("contextmenu", (e) => e.preventDefault());
 
-        vp.addEventListener("dragleave", (e) => {
-          if (!vp.contains(e.relatedTarget)) hideGhost();
-        });
-
-        vp.addEventListener("drop", (e) => {
-          e.preventDefault();
-          hideGhost();
-          if (state.bracketsLocked) {
-            setStatus("目前已鎖定支架，無法新增放置支架。", true);
+        vp.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
+          if (e.pointerType !== "mouse" && e.button !== 0) return;
+          state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (state.activePointers.size === 2) {
+            startPinch();
             return;
           }
-          const rawIdx = e.dataTransfer ? parseInt(e.dataTransfer.getData("text/plain"), 10) : NaN;
-          const idx = Number.isFinite(rawIdx) && state.library[rawIdx] ? rawIdx : state.selectedLibIndex;
-          const spec = state.library[idx] || state.library[0];
-          const { gx, gy } = clientToGrid(e.clientX, e.clientY);
-          const br = createBracket(spec, gx, gy, spec.rotation);
-          state.brackets.push(br);
-          state.selectedBracketId = br.uid;
-          renderBrackets();
-          renderBrushList();
-          setStatus(`已放置 ${spec.label} 支架於 (${gx}, ${gy})`, false);
-        });
-
-        vp.addEventListener("mousedown", (e) => {
-          if (e.button === 0 && e.shiftKey && !state.orderMode) {
+          if (state.orderMode) return;
+          if (e.target.closest && e.target.closest(".bracket-handle")) return; // 把手拖曳另行處理
+          const isTouch = e.pointerType !== "mouse";
+          if (e.button === 0 && (e.shiftKey || state.toolMode === "marquee")) {
             e.preventDefault();
             const pt = clientToStagePx(e.clientX, e.clientY);
             state.marqueeSelect = { startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y };
             updateMarqueeBox();
+            return;
+          }
+          if (isTouch && (state.toolMode === "paint" || state.toolMode === "erase")) {
+            // 觸控塗色／擦除：從空白處滑入孔位也能連續塗色
+            state.painting = true;
+            state.paintErase = state.toolMode === "erase";
+            paintAtPoint(e.clientX, e.clientY);
+            return;
+          }
+          if (isTouch && state.toolMode === "move") {
+            // 觸控移動模式：單指拖曳平移畫布
+            e.preventDefault();
+            state.panGesture = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, startScrollLeft: vp.scrollLeft, startScrollTop: vp.scrollTop, moved: false };
           }
         });
 
-        window.addEventListener("mousemove", (e) => {
+        window.addEventListener("pointermove", (e) => {
+          if (state.activePointers.has(e.pointerId)) {
+            state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (state.activePointers.size === 2) {
+              updatePinch();
+              return;
+            }
+          }
+          if (state.pinch) return;
+          if (state.libraryDrag) {
+            const d = state.libraryDrag;
+            if (e.pointerId !== d.pointerId) return;
+            if (Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 6) d.moved = true;
+            if (d.moved) {
+              const rect = vp.getBoundingClientRect();
+              if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                const spec = state.library[d.idx] || state.library[0];
+                const { gx, gy } = clientToGrid(e.clientX, e.clientY);
+                showGhost(gx, gy, spec);
+              } else {
+                hideGhost();
+              }
+            }
+            return;
+          }
+          if (state.panGesture && state.panGesture.pointerId === e.pointerId) {
+            const dx = e.clientX - state.panGesture.startX;
+            const dy = e.clientY - state.panGesture.startY;
+            if (Math.abs(dx) + Math.abs(dy) > 4) state.panGesture.moved = true;
+            vp.scrollLeft = state.panGesture.startScrollLeft - dx;
+            vp.scrollTop = state.panGesture.startScrollTop - dy;
+            return;
+          }
           if (state.marqueeSelect) {
             const pt = clientToStagePx(e.clientX, e.clientY);
             state.marqueeSelect.curX = pt.x;
@@ -1854,22 +2073,104 @@
             updateMarqueeBox();
             return;
           }
-          if (!state.draggingBracket) return;
-          const d = state.draggingBracket;
-          const dx = Math.round((e.clientX - d.startClientX) / (CELL_PITCH * state.zoom));
-          const dy = Math.round((e.clientY - d.startClientY) / (CELL_PITCH * state.zoom));
-          d.bracket.gx = Math.max(0, d.origGx + dx);
-          d.bracket.gy = Math.max(0, d.origGy + dy);
-          renderBrackets();
+          if (state.draggingBracket) {
+            const d = state.draggingBracket;
+            const dx = Math.round((e.clientX - d.startClientX) / (CELL_PITCH * state.zoom));
+            const dy = Math.round((e.clientY - d.startClientY) / (CELL_PITCH * state.zoom));
+            d.bracket.gx = Math.max(0, d.origGx + dx);
+            d.bracket.gy = Math.max(0, d.origGy + dy);
+            renderBrackets();
+            return;
+          }
+          if (state.painting) {
+            paintAtPoint(e.clientX, e.clientY);
+          }
         });
 
-        window.addEventListener("mouseup", () => {
+        window.addEventListener("pointerup", (e) => {
+          state.activePointers.delete(e.pointerId);
+          if (state.activePointers.size < 2) state.pinch = null;
+          const wasPainting = state.painting;
+          const wasDragging = Boolean(state.draggingBracket);
+          const panMoved = Boolean(state.panGesture && state.panGesture.moved);
+          if (state.libraryDrag && state.libraryDrag.pointerId === e.pointerId) {
+            const d = state.libraryDrag;
+            state.libraryDrag = null;
+            hideGhost();
+            const rect = vp.getBoundingClientRect();
+            if (d.moved) {
+              if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                placeLibraryBracket(d.idx, e.clientX, e.clientY);
+              }
+            } else if (state.pendingPlace && state.selectedLibIndex === d.idx) {
+              state.pendingPlace = false;
+              setStatus("已取消放置", false);
+            } else {
+              // 點一下零件：選取並待放置，再點一次取消
+              state.selectedLibIndex = d.idx;
+              state.pendingPlace = true;
+              const spec = state.library[d.idx] || state.library[0];
+              setStatus(`已選 ${spec.label} 支架，點一下畫布空白處放置（再點一次零件取消）`, false);
+            }
+            renderLibrary();
+            state.painting = false;
+            state.paintErase = false;
+            return;
+          }
+          let marqueeApplied = false;
           if (state.marqueeSelect) {
             applyMarqueeSelection();
+            marqueeApplied = true;
+          }
+          // V9：點一下放置（輕觸、幾乎沒移動、落在畫布空白處）
+          if (state.pendingPlace && !wasPainting && !wasDragging && !marqueeApplied && !panMoved) {
+            const rect = vp.getBoundingClientRect();
+            const onEmpty = !(e.target instanceof Element) || !e.target.closest(".bracket-card, button");
+            if (onEmpty && e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+              placeLibraryBracket(state.selectedLibIndex, e.clientX, e.clientY);
+              state.pendingPlace = false;
+              renderLibrary();
+            }
           }
           state.draggingBracket = null;
           state.painting = false;
           state.paintErase = false;
+          state.panGesture = null;
+        });
+
+        window.addEventListener("pointercancel", (e) => {
+          state.activePointers.delete(e.pointerId);
+          state.pinch = null;
+          state.libraryDrag = null;
+          hideGhost();
+          state.marqueeSelect = null;
+          updateMarqueeBox();
+          state.draggingBracket = null;
+          state.painting = false;
+          state.paintErase = false;
+          state.panGesture = null;
+        });
+
+        // V9：工具模式切換
+        document.getElementById("toolMoveBtn").addEventListener("click", () => setToolMode("move"));
+        document.getElementById("toolPaintBtn").addEventListener("click", () => setToolMode("paint"));
+        document.getElementById("toolMarqueeBtn").addEventListener("click", () => setToolMode("marquee"));
+        document.getElementById("toolEraseBtn").addEventListener("click", () => setToolMode("erase"));
+
+        // V9：畫面上的旋轉按鈕（取代手機上沒有的 R 鍵）
+        document.getElementById("rotateSelectedBtn").addEventListener("click", () => {
+          const target = state.brackets.find((b) => b.uid === state.selectedBracketId);
+          if (!target) {
+            setStatus("請先點選一個支架再旋轉。", true);
+            return;
+          }
+          if (state.bracketsLocked) {
+            setStatus("支架已鎖定，無法旋轉。", true);
+            return;
+          }
+          rotateBracketCells(target);
+          renderBrackets();
+          renderBrushList();
         });
 
         document.getElementById("rotateLibraryBtn").addEventListener("click", () => {
