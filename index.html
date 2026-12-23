@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V9 手機觸控版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V10 上下流程版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -45,16 +45,18 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     }
 
+    /* V10：由上而下單欄流程，整頁在 app-shell 內捲動 */
     .app-shell {
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
       width: 100%;
       height: 100dvh;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
 
     /* 頂部工具列 */
     .topbar {
+      position: sticky;
+      top: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -161,14 +163,57 @@
       color: #fde68a;
     }
 
-    /* 主三欄網格 */
-    .workspace {
+    /* V10：上而下流程區（匯出入 → 串並數 → 畫布功能 → 畫布＋著色 → 零件庫） */
+    .flow-section {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .flow-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .flow-section-header .section-toggle {
+      padding: 4px 10px;
+      font-size: 12px;
+      transition: transform 0.15s ease;
+    }
+    .flow-section.collapsed .flow-section-body {
+      display: none;
+    }
+    .flow-section.collapsed .section-toggle {
+      transform: rotate(-90deg);
+    }
+    .flow-section-body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px 10px;
+    }
+    .flow-section-body.library-body {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .flow-section-body.library-body .preset-grid {
+      max-width: 520px;
+    }
+    /* 畫布（左）＋著色選項（右） */
+    .canvas-row {
       display: grid;
-      grid-template-columns: 286px minmax(0, 1fr) 304px;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      overflow: hidden;
+      grid-template-columns: minmax(0, 1fr) 304px;
+      border-bottom: 1px solid var(--border);
+      align-items: stretch;
+    }
+    .brush-panel {
+      border-left: 1px solid var(--border);
+      max-height: 68dvh;
     }
 
     .panel {
@@ -177,14 +222,6 @@
       min-height: 0;
       overflow: hidden;
       background: var(--bg-panel);
-    }
-
-    .panel-left {
-      border-right: 1px solid var(--border);
-    }
-
-    .panel-right {
-      border-left: 1px solid var(--border);
     }
 
     .panel-header {
@@ -198,16 +235,6 @@
       font-weight: 700;
       color: var(--text-muted);
       flex-shrink: 0;
-    }
-
-    .panel-scroll {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
     }
 
     /* 左側支架預覽與零件庫 */
@@ -293,6 +320,8 @@
       min-height: 0;
       overflow: hidden;
       background: var(--bg-app);
+      height: 68dvh;
+      min-height: 480px;
     }
 
     .canvas-bar {
@@ -586,6 +615,9 @@
       font-size: 11px;
       color: var(--text-muted);
       flex-shrink: 0;
+      position: sticky;
+      bottom: 0;
+      z-index: 50;
     }
 
     .statusbar.error {
@@ -662,25 +694,16 @@
     }
 
     @media (max-width: 1024px) {
-      html, body {
-        overflow: auto;
-        height: auto;
-        min-height: 100dvh;
-      }
-      .app-shell {
-        height: auto;
-        min-height: 100dvh;
-        overflow: visible;
-      }
-      .workspace {
+      .canvas-row {
         grid-template-columns: 1fr;
-        height: auto;
-        overflow: visible;
       }
-      .panel-left, .panel-right {
-        border: none;
-        border-bottom: 1px solid var(--border);
-        max-height: 280px;
+      .brush-panel {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        max-height: none;
+      }
+      .brush-panel .brush-list {
+        max-height: 300px;
       }
       .canvas-center {
         height: 62dvh;
@@ -691,14 +714,37 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 頂部工具列 -->
+    <!-- 頂部品牌列 -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-badge mono">14S CAD</span>
         <span>電池模組電芯排列與支架拼裝規劃器</span>
       </div>
+    </header>
 
-      <div class="toolbar-group">
+    <!-- 1. 匯出／匯入 -->
+    <section class="flow-section" data-section="io">
+      <div class="flow-section-header">
+        <span>匯出／匯入</span>
+        <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
+      </div>
+      <div class="flow-section-body toolbar-group">
+        <button id="exportPngBtn" type="button" class="primary">匯出 PNG</button>
+        <button id="exportJsonBtn" type="button">匯出 JSON</button>
+        <label class="btn-label">
+          匯入 JSON
+          <input id="importJsonInput" type="file" accept=".json" style="display:none" />
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. 串並數 -->
+    <section class="flow-section" data-section="setup">
+      <div class="flow-section-header">
+        <span>串數／並聯設定</span>
+        <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
+      </div>
+      <div class="flow-section-body toolbar-group">
         <div class="field-chip">
           <span>串數 (S)</span>
           <input id="seriesInput" type="number" min="1" max="24" value="14" />
@@ -709,66 +755,27 @@
         </div>
         <button id="preset21Btn" type="button">載入 14S21P 參考</button>
         <button id="preset20Btn" type="button">載入 14S20P 矩形</button>
+      </div>
+    </section>
+
+    <!-- 3. 畫布相關功能 -->
+    <section class="flow-section" data-section="canvasOps">
+      <div class="flow-section-header">
+        <span>畫布功能</span>
+        <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
+      </div>
+      <div class="flow-section-body toolbar-group">
         <button id="lockBracketsBtn" type="button" title="鎖定所有支架位置與旋轉，防止誤拖曳">🔓 鎖定支架</button>
         <button id="manualBracketOrderBtn" type="button">電芯支架手動排序</button>
         <button id="manualSeriesOrderBtn" type="button">串數手動排序</button>
         <button id="relayoutByBracketBtn" type="button">依照目前電芯支架順序重新排列電芯</button>
         <button id="clearPaintBtn" type="button" class="danger">清空塗色</button>
-        <button id="exportPngBtn" type="button" class="primary">匯出 PNG</button>
-        <button id="exportJsonBtn" type="button">匯出 JSON</button>
-        <label class="btn-label">
-          匯入 JSON
-          <input id="importJsonInput" type="file" accept=".json" style="display:none" />
-        </label>
       </div>
-    </header>
+    </section>
 
-    <!-- 三欄主工作區 -->
-    <div class="workspace">
-      <!-- 左欄：支架零件庫、縮圖預覽與旋轉 -->
-      <aside class="panel panel-left">
-        <div class="panel-header">
-          <span>支架零件庫 (拖曳拼裝)</span>
-          <span class="mono" style="font-size:10px;color:var(--text-dim)">R 鍵旋轉</span>
-        </div>
-        <div class="panel-scroll">
-          <div class="preview-card">
-            <div class="preview-top">
-              <div id="previewDropWrap" class="preview-canvas-wrap" title="拖曳此縮圖至中央畫布拼裝，或點一下再點畫布放置">
-                <canvas id="previewCanvas" width="84" height="84"></canvas>
-              </div>
-              <div style="min-width:0;flex:1">
-                <div id="previewTitle" style="font-weight:700;font-size:13px">5×10 支架</div>
-                <div id="previewMeta" class="mono" style="font-size:11px;color:var(--text-muted);margin-top:2px">10欄×5列 (0°) · 50 孔</div>
-                <div style="font-size:10px;color:var(--text-dim);margin-top:4px">中心對中心正交矩陣</div>
-              </div>
-            </div>
-            <button id="rotateLibraryBtn" type="button">↻ 旋轉 90° (直式 / 橫式)</button>
-          </div>
-
-          <div class="preset-grid" id="presetLibrary"></div>
-
-          <div class="preview-card">
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted)">自訂支架尺寸 (欄 × 列)</div>
-            <div class="custom-row">
-              <input id="customCols" type="number" min="1" max="15" value="4" />
-              <span class="mono" style="color:var(--text-dim)">×</span>
-              <input id="customRows" type="number" min="1" max="15" value="5" />
-              <button id="addCustomBtn" type="button">加入</button>
-            </div>
-          </div>
-
-          <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
-            <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
-            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）；手機上點一下零件再點畫布也可放置。</div>
-            <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
-            <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
-            <div>• 手機／平板：上方工具列切換「移動／塗色／框選／擦除」模式；單指操作、雙指平移與縮放畫布。</div>
-          </div>
-        </div>
-      </aside>
-
-      <!-- 中欄：拼裝畫布 -->
+    <!-- 4. 畫布（左）＋著色選項（右） -->
+    <div class="canvas-row">
+      <!-- 拼裝畫布 -->
       <main class="canvas-center">
         <div id="modeBanner" class="mode-banner">
           <span id="modeBannerText">排序模式進行中</span>
@@ -810,8 +817,8 @@
         </div>
       </main>
 
-      <!-- 右欄：多色串數單選框與即時防呆檢核 -->
-      <aside class="panel panel-right">
+      <!-- 著色選項與即時檢核 -->
+      <aside class="panel brush-panel">
         <div class="panel-header">
           <span>串數單選畫筆與檢核</span>
           <button id="flipSelectedPolBtn" type="button" style="padding:2px 7px;font-size:11px">翻轉當前極性</button>
@@ -836,9 +843,52 @@
       </aside>
     </div>
 
+    <!-- 5. 支架零件庫（可收合） -->
+    <section class="flow-section" data-section="library">
+      <div class="flow-section-header">
+        <span>支架零件庫 (拖曳拼裝) <span class="mono" style="font-size:10px;color:var(--text-dim)">R 鍵旋轉</span></span>
+        <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
+      </div>
+      <div class="flow-section-body library-body">
+        <div class="preview-card">
+          <div class="preview-top">
+            <div id="previewDropWrap" class="preview-canvas-wrap" title="拖曳此縮圖至中央畫布拼裝，或點一下再點畫布放置">
+              <canvas id="previewCanvas" width="84" height="84"></canvas>
+            </div>
+            <div style="min-width:0;flex:1">
+              <div id="previewTitle" style="font-weight:700;font-size:13px">5×10 支架</div>
+              <div id="previewMeta" class="mono" style="font-size:11px;color:var(--text-muted);margin-top:2px">10欄×5列 (0°) · 50 孔</div>
+              <div style="font-size:10px;color:var(--text-dim);margin-top:4px">中心對中心正交矩陣</div>
+            </div>
+          </div>
+          <button id="rotateLibraryBtn" type="button">↻ 旋轉 90° (直式 / 橫式)</button>
+        </div>
+
+        <div class="preset-grid" id="presetLibrary"></div>
+
+        <div class="preview-card">
+          <div style="font-size:11px;font-weight:700;color:var(--text-muted)">自訂支架尺寸 (欄 × 列)</div>
+          <div class="custom-row">
+            <input id="customCols" type="number" min="1" max="15" value="4" />
+            <span class="mono" style="color:var(--text-dim)">×</span>
+            <input id="customRows" type="number" min="1" max="15" value="5" />
+            <button id="addCustomBtn" type="button">加入</button>
+          </div>
+        </div>
+
+        <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
+          <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
+          <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）；手機上點一下零件再點畫布也可放置。</div>
+          <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
+          <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
+          <div>• 手機／平板：上方工具列切換「移動／塗色／框選／擦除」模式；單指操作、雙指平移與縮放畫布。</div>
+        </div>
+      </div>
+    </section>
+
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V9 手機觸控版）</span>
+      <span id="statusText">就緒（V10 上下流程版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1987,6 +2037,51 @@
         vp.scrollTop = rect.top + p.stagePt.y * state.zoom - midY;
       }
 
+      /* ===================== V10：流程區收合 ===================== */
+      const SECTION_KEY = "bmp-sections-v10";
+      function loadSectionState() {
+        try {
+          const raw = window.localStorage.getItem(SECTION_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+          return {};
+        }
+      }
+      function saveSectionState(map) {
+        try {
+          window.localStorage.setItem(SECTION_KEY, JSON.stringify(map));
+        } catch (err) { /* 無痕模式或 file 協定可能拒絕寫入，忽略 */ }
+      }
+      function initSections() {
+        const isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        const saved = loadSectionState();
+        // 手機預設：只展開串並數設定，其餘收合；桌機預設全部展開
+        const defaults = { io: !isCoarse, setup: true, canvasOps: !isCoarse, library: !isCoarse };
+        document.querySelectorAll(".flow-section[data-section]").forEach((section) => {
+          const key = section.dataset.section;
+          const header = section.querySelector(".flow-section-header");
+          const toggle = section.querySelector(".section-toggle");
+          const expanded = Object.prototype.hasOwnProperty.call(saved, key) ? saved[key] : (defaults[key] !== false);
+          section.classList.toggle("collapsed", !expanded);
+          if (toggle) toggle.setAttribute("aria-expanded", String(expanded));
+          const onToggle = () => {
+            const nowCollapsed = section.classList.toggle("collapsed");
+            if (toggle) toggle.setAttribute("aria-expanded", String(!nowCollapsed));
+            const map = loadSectionState();
+            map[key] = !nowCollapsed;
+            saveSectionState(map);
+          };
+          if (header) header.addEventListener("click", (e) => {
+            if (e.target.closest("button, input, select, a, label")) return;
+            onToggle();
+          });
+          if (toggle) toggle.addEventListener("click", (e) => {
+            e.stopPropagation();
+            onToggle();
+          });
+        });
+      }
+
       /* ===================== 事件綁定與啟動 ===================== */
       function bindEvents() {
         const previewWrap = document.getElementById("previewDropWrap");
@@ -2343,6 +2438,7 @@
 
       try {
         bindEvents();
+        initSections();
         loadPreset("21P");
       } catch (err) {
         setStatus("初始化發生錯誤：" + (err && err.message ? err.message : String(err)), true);
