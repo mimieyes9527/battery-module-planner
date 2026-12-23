@@ -1,0 +1,2052 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>電池模組電芯排列與支架拼裝規劃器 (離線完整版)</title>
+  <style>
+    :root {
+      --bg-app: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #162033;
+      --bg-input: #080d18;
+      --border: #243249;
+      --border-strong: #3b4f70;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #f43f5e;
+      --pol-pos: #ff2a55;
+      --pol-neg: #00e676;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* 頂部工具列 */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .brand-badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #4ade80;
+      font-size: 12px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .field-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .field-chip input[type="number"] {
+      width: 52px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    button, .btn-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    button:hover, .btn-label:hover {
+      background: #22324d;
+      border-color: #5b76a3;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: #0369a1;
+    }
+
+    button.danger {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    button.danger:hover {
+      background: rgba(244, 63, 94, 0.28);
+    }
+
+    button.locked-active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    /* 主三欄網格 */
+    .workspace {
+      display: grid;
+      grid-template-columns: 286px minmax(0, 1fr) 304px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg-panel);
+    }
+
+    .panel-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-right {
+      border-left: 1px solid var(--border);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.95);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .panel-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 左側支架預覽與零件庫 */
+    .preview-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .preview-canvas-wrap {
+      width: 96px;
+      height: 96px;
+      border-radius: 8px;
+      background: #05080f;
+      border: 1px dashed var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+
+    .preview-canvas-wrap:active {
+      cursor: grabbing;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .preset-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      cursor: grab;
+    }
+
+    .preset-tile.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .custom-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .custom-row input {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      text-align: center;
+      font-weight: 700;
+    }
+
+    /* 中央拼裝畫布 */
+    .canvas-center {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg-app);
+    }
+
+    .canvas-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background-color: #060a12;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .stage {
+      position: relative;
+      transform-origin: 0 0;
+    }
+
+    .ghost-box {
+      position: absolute;
+      border: 2px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 30;
+      display: none;
+    }
+
+    .marquee-box {
+      position: absolute;
+      border: 1.5px dashed #38bdf8;
+      background: rgba(56, 189, 248, 0.18);
+      pointer-events: none;
+      z-index: 40;
+      display: none;
+    }
+
+    .bracket-card {
+      position: absolute;
+      background: rgba(22, 32, 51, 0.96);
+      border: 1.5px solid #475569;
+      border-radius: 9px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .bracket-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 10px 24px rgba(0, 0, 0, 0.55);
+      z-index: 15;
+    }
+
+    .bracket-card.order-mode-target {
+      cursor: pointer;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+    }
+
+    .bracket-card.locked .bracket-handle {
+      cursor: not-allowed;
+      background: #171923;
+    }
+
+    .order-badge {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #f59e0b;
+      color: #090d16;
+      font-weight: 800;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #0f172a;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .mode-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(245, 158, 11, 0.14);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .mode-banner.active {
+      display: flex;
+    }
+
+    .bracket-handle {
+      height: 24px;
+      padding: 0 6px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      cursor: grab;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .bracket-handle:active {
+      cursor: grabbing;
+    }
+
+    .bracket-mini-btn {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      line-height: 1.2;
+      background: #1e293b;
+      border: 1px solid #475569;
+    }
+
+    .bracket-matrix {
+      position: relative;
+      flex: 1;
+    }
+
+    .cell-hole {
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      cursor: crosshair;
+      background: #070b14;
+      border: 1.5px dashed #3b4f70;
+      color: #cbd5e1;
+      transform: translate(-50%, -50%);
+    }
+
+    .cell-hole.filled {
+      border-style: solid;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    }
+
+    .cell-hole.blocked {
+      border-style: solid;
+      border-color: #f43f5e;
+      background: repeating-linear-gradient(
+        45deg,
+        #2b0b14,
+        #2b0b14 4px,
+        #4c0519 4px,
+        #4c0519 8px
+      );
+      color: #fda4af;
+      font-weight: 800;
+    }
+
+    /* 右側串數單選與檢核 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .kpi-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .kpi-val {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .brush-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .brush-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      cursor: pointer;
+    }
+
+    .brush-row.active {
+      border-color: #ffffff;
+      background: #1e293b;
+    }
+
+    .brush-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      flex-shrink: 0;
+    }
+
+    .pol-pill {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .pol-pos {
+      color: #fda4af;
+      background: rgba(255, 42, 85, 0.16);
+      border-color: rgba(255, 42, 85, 0.5);
+    }
+
+    .pol-neg {
+      color: #86efac;
+      background: rgba(0, 230, 118, 0.15);
+      border-color: rgba(0, 230, 118, 0.45);
+    }
+
+    .status-ok { color: var(--ok); font-weight: 700; }
+    .status-warn { color: var(--warn); font-weight: 700; }
+    .status-err { color: var(--err); font-weight: 700; }
+
+    /* 底部狀態列 */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 12px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .statusbar.error {
+      background: #4c0519;
+      color: #fecdd3;
+      border-top-color: #fb7185;
+    }
+
+    @media (max-width: 1024px) {
+      html, body {
+        overflow: auto;
+        height: auto;
+        min-height: 100dvh;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow: visible;
+      }
+      .panel-left, .panel-right {
+        border: none;
+        border-bottom: 1px solid var(--border);
+        max-height: 280px;
+      }
+      .canvas-center {
+        height: 62dvh;
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部工具列 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge mono">14S CAD</span>
+        <span>電池模組電芯排列與支架拼裝規劃器</span>
+      </div>
+
+      <div class="toolbar-group">
+        <div class="field-chip">
+          <span>串數 (S)</span>
+          <input id="seriesInput" type="number" min="1" max="24" value="14" />
+        </div>
+        <div class="field-chip">
+          <span>目標並聯 (P)</span>
+          <input id="parallelInput" type="number" min="1" max="60" value="21" />
+        </div>
+        <button id="preset21Btn" type="button">載入 14S21P 參考</button>
+        <button id="preset20Btn" type="button">載入 14S20P 矩形</button>
+        <button id="lockBracketsBtn" type="button" title="鎖定所有支架位置與旋轉，防止誤拖曳">🔓 鎖定支架</button>
+        <button id="manualBracketOrderBtn" type="button">電芯支架手動排序</button>
+        <button id="manualSeriesOrderBtn" type="button">串數手動排序</button>
+        <button id="relayoutByBracketBtn" type="button">依照目前電芯支架順序重新排列電芯</button>
+        <button id="clearPaintBtn" type="button" class="danger">清空塗色</button>
+        <button id="exportPngBtn" type="button" class="primary">匯出 PNG</button>
+        <button id="exportJsonBtn" type="button">匯出 JSON</button>
+        <label class="btn-label">
+          匯入 JSON
+          <input id="importJsonInput" type="file" accept=".json" style="display:none" />
+        </label>
+      </div>
+    </header>
+
+    <!-- 三欄主工作區 -->
+    <div class="workspace">
+      <!-- 左欄：支架零件庫、縮圖預覽與旋轉 -->
+      <aside class="panel panel-left">
+        <div class="panel-header">
+          <span>支架零件庫 (拖曳拼裝)</span>
+          <span class="mono" style="font-size:10px;color:var(--text-dim)">R 鍵旋轉</span>
+        </div>
+        <div class="panel-scroll">
+          <div class="preview-card">
+            <div class="preview-top">
+              <div id="previewDropWrap" class="preview-canvas-wrap" draggable="true" title="拖曳此縮圖至中央畫布拼裝">
+                <canvas id="previewCanvas" width="84" height="84"></canvas>
+              </div>
+              <div style="min-width:0;flex:1">
+                <div id="previewTitle" style="font-weight:700;font-size:13px">5×10 支架</div>
+                <div id="previewMeta" class="mono" style="font-size:11px;color:var(--text-muted);margin-top:2px">10欄×5列 (0°) · 50 孔</div>
+                <div style="font-size:10px;color:var(--text-dim);margin-top:4px">中心對中心正交矩陣</div>
+              </div>
+            </div>
+            <button id="rotateLibraryBtn" type="button">↻ 旋轉 90° (直式 / 橫式)</button>
+          </div>
+
+          <div class="preset-grid" id="presetLibrary"></div>
+
+          <div class="preview-card">
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted)">自訂支架尺寸 (欄 × 列)</div>
+            <div class="custom-row">
+              <input id="customCols" type="number" min="1" max="15" value="4" />
+              <span class="mono" style="color:var(--text-dim)">×</span>
+              <input id="customRows" type="number" min="1" max="15" value="5" />
+              <button id="addCustomBtn" type="button">加入</button>
+            </div>
+          </div>
+
+          <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
+            <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
+            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）。</div>
+            <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
+            <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 中欄：拼裝畫布 -->
+      <main class="canvas-center">
+        <div id="modeBanner" class="mode-banner">
+          <span id="modeBannerText">排序模式進行中</span>
+          <div class="toolbar-group">
+            <button id="modeUndoBtn" type="button">復原上一步</button>
+            <button id="modeApplyBtn" type="button" class="primary">完成並套用</button>
+            <button id="modeCancelBtn" type="button" class="danger">取消</button>
+          </div>
+        </div>
+        <div class="canvas-bar">
+          <div style="display:flex;align-items:center;gap:8px;color:var(--text-muted)">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block"></span>
+            <span id="summaryText">支架: 0 塊 · 總孔位: 0 · 可用: 0 · 電芯: 0</span>
+          </div>
+          <div class="toolbar-group">
+            <button id="fitBtn" type="button">適應畫面</button>
+            <button id="alignBtn" type="button">置中對齊</button>
+            <button id="zoomOutBtn" type="button">−</button>
+            <span id="zoomLabel" class="mono" style="min-width:44px;text-align:center">100%</span>
+            <button id="zoomInBtn" type="button">+</button>
+            <button id="zoomResetBtn" type="button">100%</button>
+          </div>
+        </div>
+
+        <div id="viewport" class="viewport">
+          <div id="stage" class="stage">
+            <div id="ghostBox" class="ghost-box"></div>
+            <div id="marqueeBox" class="marquee-box"></div>
+            <div id="bracketsLayer"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- 右欄：多色串數單選框與即時防呆檢核 -->
+      <aside class="panel panel-right">
+        <div class="panel-header">
+          <span>串數單選畫筆與檢核</span>
+          <button id="flipSelectedPolBtn" type="button" style="padding:2px 7px;font-size:11px">翻轉當前極性</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box" style="grid-column:1 / -1">
+            <div class="kpi-label">已填電芯 / 總孔位 / 可用孔位 (扣除禁放)</div>
+            <div id="kpiCells" class="kpi-val mono">0 / 0 / 0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">目標總電芯</div>
+            <div id="kpiTarget" class="kpi-val mono">294</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">三元鋰電壓區間</div>
+            <div id="kpiVolt" class="kpi-val mono" style="font-size:11px">42.0V / 51.8V / 58.8V</div>
+          </div>
+        </div>
+
+        <div id="brushList" class="brush-list"></div>
+      </aside>
+    </div>
+
+    <!-- 底部狀態列 -->
+    <footer id="statusBar" class="statusbar">
+      <span id="statusText">就緒（離線完整版）</span>
+      <span id="overallCheck" class="mono status-warn">檢核中</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SERIES_COLORS = [
+        "#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899",
+        "#06b6d4", "#f97316", "#84cc16", "#6366f1", "#14b8a6", "#e11d48",
+        "#eab308", "#a855f7", "#0ea5e9", "#22c55e", "#fb7185", "#38bdf8",
+        "#facc15", "#c084fc", "#2dd4bf", "#fb923c", "#818cf8", "#4ade80"
+      ];
+
+      // 預設擺放方式：5 格為垂直 (rows = 5)
+      const PRESET_SPECS = [
+        { id: "5x10", label: "5×10", baseCols: 10, baseRows: 5 },
+        { id: "5x3",  label: "5×3",  baseCols: 3,  baseRows: 5 },
+        { id: "5x5",  label: "5×5",  baseCols: 5,  baseRows: 5 }
+      ];
+
+      const CELL_PITCH = 28;
+      const HEADER_H = 24;
+      const SNAP_GRID = 1;
+
+      const state = {
+        seriesCount: 14,
+        parallelTarget: 21,
+        activeBrush: 1, // -1 = 禁放, 0 = 橡皮擦, 1..N = S1..Sn
+        polarity: {},   // s -> '+' | '-'
+        library: [
+          { id: "5x10", label: "5×10", baseCols: 10, baseRows: 5, rotation: 0 },
+          { id: "5x3",  label: "5×3",  baseCols: 3,  baseRows: 5, rotation: 0 },
+          { id: "5x5",  label: "5×5",  baseCols: 5,  baseRows: 5, rotation: 0 }
+        ],
+        selectedLibIndex: 0,
+        brackets: [],
+        selectedBracketId: null,
+        bracketsLocked: false,
+        zoom: 1,
+        painting: false,
+        paintErase: false,
+        marqueeSelect: null, // { startX, startY, curX, curY }
+        draggingBracket: null,
+        orderMode: null,     // null | 'bracket' | 'series'
+        orderSequence: []
+      };
+
+      let uidCounter = 1;
+      function nextUid() {
+        uidCounter += 1;
+        return "BR_" + uidCounter;
+      }
+
+      function setStatus(msg, isError) {
+        const bar = document.getElementById("statusBar");
+        const txt = document.getElementById("statusText");
+        if (txt) txt.textContent = msg;
+        if (bar) bar.classList.toggle("error", Boolean(isError));
+      }
+
+      function getColor(s) {
+        if (s <= 0) return "#070b14";
+        return SERIES_COLORS[(s - 1) % SERIES_COLORS.length];
+      }
+
+      function ensurePolarity(count) {
+        for (let s = 1; s <= Math.max(count, 24); s++) {
+          if (!state.polarity[s]) {
+            state.polarity[s] = (s % 2 === 1) ? "-" : "+";
+          }
+        }
+      }
+
+      function enforceAlternatingPolarityFromS1() {
+        for (let s = 1; s <= Math.max(state.seriesCount, 24); s++) {
+          state.polarity[s] = (s % 2 === 1) ? "-" : "+";
+        }
+      }
+
+      function getOrientedDims(baseCols, baseRows, rotation) {
+        const rot = ((rotation % 360) + 360) % 360;
+        if (rot === 90 || rot === 270) {
+          return { cols: baseRows, rows: baseCols };
+        }
+        return { cols: baseCols, rows: baseRows };
+      }
+
+      function createBracket(spec, gx, gy, rotation) {
+        const rot = ((rotation % 360) + 360) % 360;
+        const dims = getOrientedDims(spec.baseCols, spec.baseRows, rot);
+        const cells = Array.from({ length: dims.rows }, () => Array(dims.cols).fill(0));
+        return {
+          uid: nextUid(),
+          label: spec.label,
+          baseCols: spec.baseCols,
+          baseRows: spec.baseRows,
+          rotation: rot,
+          gx: Math.max(0, Math.round(gx)),
+          gy: Math.max(0, Math.round(gy)),
+          cells
+        };
+      }
+
+      function rotateBracketCells(bracket) {
+        const oldRows = bracket.cells.length;
+        const oldCols = bracket.cells[0] ? bracket.cells[0].length : 0;
+        const nextCells = Array.from({ length: oldCols }, () => Array(oldRows).fill(0));
+        for (let r = 0; r < oldRows; r++) {
+          for (let c = 0; c < oldCols; c++) {
+            nextCells[c][oldRows - 1 - r] = bracket.cells[r][c];
+          }
+        }
+        bracket.cells = nextCells;
+        bracket.rotation = (bracket.rotation + 90) % 360;
+      }
+
+      /* ===================== 左側零件庫與預覽縮圖 ===================== */
+      function drawMatrixPreview(canvas, cols, rows) {
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const pad = 8;
+        const pitch = Math.min((w - pad * 2) / cols, (h - pad * 2) / rows);
+        const radius = Math.max(2, pitch * 0.34);
+        const totalW = cols * pitch;
+        const totalH = rows * pitch;
+        const ox = (w - totalW) / 2;
+        const oy = (h - totalH) / 2;
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(ox - 2, oy - 2, totalW + 4, totalH + 4);
+
+        ctx.strokeStyle = "#7dd3fc";
+        ctx.lineWidth = 1;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cx = ox + (c + 0.5) * pitch;
+            const cy = oy + (r + 0.5) * pitch;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function renderLibrary() {
+        const item = state.library[state.selectedLibIndex] || state.library[0];
+        const dims = getOrientedDims(item.baseCols, item.baseRows, item.rotation);
+        const previewCanvas = document.getElementById("previewCanvas");
+        drawMatrixPreview(previewCanvas, dims.cols, dims.rows);
+
+        document.getElementById("previewTitle").textContent = `${item.label} 支架`;
+        document.getElementById("previewMeta").textContent =
+          `${dims.cols}欄×${dims.rows}列 (${item.rotation}°) · ${dims.cols * dims.rows} 孔`;
+
+        const grid = document.getElementById("presetLibrary");
+        grid.innerHTML = "";
+        state.library.forEach((libItem, idx) => {
+          const tile = document.createElement("div");
+          tile.className = "preset-tile" + (idx === state.selectedLibIndex ? " active" : "");
+          tile.draggable = true;
+
+          const miniCanvas = document.createElement("canvas");
+          miniCanvas.width = 48;
+          miniCanvas.height = 48;
+          const d = getOrientedDims(libItem.baseCols, libItem.baseRows, libItem.rotation);
+          drawMatrixPreview(miniCanvas, d.cols, d.rows);
+
+          const caption = document.createElement("span");
+          caption.className = "mono";
+          caption.style.fontSize = "10px";
+          caption.style.color = "var(--text-muted)";
+          caption.textContent = `${libItem.label} (${d.cols}×${d.rows})`;
+
+          tile.appendChild(miniCanvas);
+          tile.appendChild(caption);
+
+          tile.addEventListener("click", () => {
+            state.selectedLibIndex = idx;
+            renderLibrary();
+          });
+
+          tile.addEventListener("dragstart", (e) => {
+            state.selectedLibIndex = idx;
+            renderLibrary();
+            if (e.dataTransfer) {
+              e.dataTransfer.setData("text/plain", String(idx));
+              e.dataTransfer.effectAllowed = "copy";
+            }
+          });
+
+          grid.appendChild(tile);
+        });
+      }
+
+      /* ===================== 手動排序與自動重排邏輯 ===================== */
+      function updateModeBanner() {
+        const banner = document.getElementById("modeBanner");
+        const text = document.getElementById("modeBannerText");
+        const applyBtn = document.getElementById("modeApplyBtn");
+        if (!state.orderMode) {
+          banner.classList.remove("active");
+          return;
+        }
+        banner.classList.add("active");
+        if (state.orderMode === "bracket") {
+          text.textContent = `【電芯支架手動排序】已點選 ${state.orderSequence.length} / ${state.brackets.length} 塊支架`;
+          applyBtn.style.display = "inline-flex";
+        } else if (state.orderMode === "series") {
+          text.textContent = `【串數手動排序】已指定 S1..S${state.orderSequence.length}（共 ${state.seriesCount} 串，點滿自動套用且 S1 必為 -極）`;
+          applyBtn.style.display = state.orderSequence.length > 0 ? "inline-flex" : "none";
+        }
+      }
+
+      function startBracketOrderMode() {
+        if (state.bracketsLocked) {
+          setStatus("目前已鎖定支架，請先解除「鎖定支架」再進行手動排序。", true);
+          return;
+        }
+        if (!state.brackets.length) {
+          setStatus("目前沒有已放置的電芯支架可排序", true);
+          return;
+        }
+        state.orderMode = "bracket";
+        state.orderSequence = [];
+        updateModeBanner();
+        renderBrackets();
+        setStatus("已進入【電芯支架手動排序】：請依序點擊支架設定新編號，完成後按「完成並套用」。", false);
+      }
+
+      function recordBracketClick(uid) {
+        if (state.orderMode !== "bracket") return;
+        const existIdx = state.orderSequence.indexOf(uid);
+        if (existIdx !== -1) {
+          state.orderSequence.splice(existIdx, 1);
+        } else {
+          state.orderSequence.push(uid);
+        }
+        updateModeBanner();
+        renderBrackets();
+      }
+
+      function applyBracketOrderMode() {
+        if (state.orderMode === "bracket") {
+          const picked = state.orderSequence
+            .map((uid) => state.brackets.find((b) => b.uid === uid))
+            .filter(Boolean);
+          const unpicked = state.brackets.filter((b) => !state.orderSequence.includes(b.uid));
+          state.brackets = [...picked, ...unpicked];
+          state.orderMode = null;
+          state.orderSequence = [];
+          updateModeBanner();
+          renderBrackets();
+          setStatus("已完成電芯支架順序更新（#1 ~ #" + state.brackets.length + "）", false);
+        } else if (state.orderMode === "series") {
+          applySeriesOrderMode();
+        }
+      }
+
+      function startSeriesOrderMode() {
+        let hasAnyCell = false;
+        state.brackets.forEach((b) => {
+          b.cells.forEach((row) => {
+            row.forEach((v) => {
+              if (v > 0) hasAnyCell = true;
+            });
+          });
+        });
+        if (!hasAnyCell) {
+          setStatus("畫布上尚無已著色的電芯串數，無法進行串數手動排序", true);
+          return;
+        }
+        state.orderMode = "series";
+        state.orderSequence = [];
+        updateModeBanner();
+        renderBrackets();
+        setStatus("已進入【串數手動排序】：請依序點擊電芯設定新的 S1, S2... 順序，第 1 串必為 -極。", false);
+      }
+
+      function recordSeriesClick(oldSeries) {
+        if (state.orderMode !== "series" || oldSeries <= 0) return;
+        if (state.orderSequence.includes(oldSeries)) {
+          setStatus(`原串 S${oldSeries} 已加入排序第 ${state.orderSequence.indexOf(oldSeries) + 1} 順位`, false);
+          return;
+        }
+        state.orderSequence.push(oldSeries);
+        updateModeBanner();
+        setStatus(`已指定第 ${state.orderSequence.length} 串（原 S${oldSeries}）`, false);
+
+        const presentSet = new Set();
+        state.brackets.forEach((b) => b.cells.forEach((r) => r.forEach((v) => { if (v > 0) presentSet.add(v); })));
+        if (state.orderSequence.length >= presentSet.size) {
+          applySeriesOrderMode();
+        }
+      }
+
+      function applySeriesOrderMode() {
+        const remap = {};
+        let nextS = 1;
+        state.orderSequence.forEach((oldS) => {
+          if (!remap[oldS]) {
+            remap[oldS] = nextS++;
+          }
+        });
+        for (let s = 1; s <= state.seriesCount; s++) {
+          if (!remap[s]) {
+            remap[s] = nextS++;
+          }
+        }
+
+        state.brackets.forEach((b) => {
+          for (let r = 0; r < b.cells.length; r++) {
+            for (let c = 0; c < b.cells[r].length; c++) {
+              const v = b.cells[r][c];
+              if (v > 0 && remap[v]) {
+                b.cells[r][c] = remap[v];
+              }
+            }
+          }
+        });
+
+        enforceAlternatingPolarityFromS1();
+        state.orderMode = null;
+        state.orderSequence = [];
+        updateModeBanner();
+        renderBrackets();
+        renderBrushList();
+        setStatus("已完成串數手動重新編號，且 S1 設為 -極（奇數 - / 偶數 +）", false);
+      }
+
+      function undoOrderMode() {
+        if (!state.orderMode) return;
+        state.orderSequence.pop();
+        updateModeBanner();
+        renderBrackets();
+      }
+
+      function cancelOrderMode() {
+        state.orderMode = null;
+        state.orderSequence = [];
+        updateModeBanner();
+        renderBrackets();
+        setStatus("已取消排序模式", false);
+      }
+
+      function relayoutCellsByBracketOrder() {
+        if (!state.brackets.length) {
+          setStatus("目前沒有電芯支架可重新排列電芯", true);
+          return;
+        }
+        const totalCells = state.seriesCount * state.parallelTarget;
+        const holes = [];
+        let blockedCount = 0;
+
+        // 僅收集非禁放 (-1) 的可用孔位，完全不更動既有支架位置、方向與順序
+        state.brackets.forEach((b, bIdx) => {
+          for (let r = 0; r < b.cells.length; r++) {
+            for (let c = 0; c < b.cells[r].length; c++) {
+              if (b.cells[r][c] === -1) {
+                blockedCount++;
+              } else {
+                holes.push({ bIdx, r, c });
+              }
+            }
+          }
+        });
+
+        // 清空既有電芯串數配置（保留 -1 禁放標記）
+        state.brackets.forEach((b) => {
+          for (let r = 0; r < b.cells.length; r++) {
+            for (let c = 0; c < b.cells[r].length; c++) {
+              if (b.cells[r][c] !== -1) {
+                b.cells[r][c] = 0;
+              }
+            }
+          }
+        });
+
+        const assignCount = Math.min(totalCells, holes.length);
+        const baseP = Math.floor(assignCount / state.seriesCount);
+        let remainder = assignCount % state.seriesCount;
+
+        let cursor = 0;
+        for (let s = 1; s <= state.seriesCount; s++) {
+          const quota = baseP + (remainder > 0 ? 1 : 0);
+          if (remainder > 0) remainder--;
+          for (let k = 0; k < quota && cursor < holes.length; k++) {
+            const h = holes[cursor++];
+            state.brackets[h.bIdx].cells[h.r][h.c] = s;
+          }
+        }
+
+        enforceAlternatingPolarityFromS1();
+        renderBrackets();
+        renderBrushList();
+        setStatus(`已依支架順序 (#1..#${state.brackets.length}) 重新排列 ${assignCount} 顆電芯（自動跳過 ${blockedCount} 禁放孔），S1 為 -極。`, false);
+      }
+
+      /* ===================== 右側畫筆單選框與即時檢核 ===================== */
+      function renderBrushList() {
+        const list = document.getElementById("brushList");
+        list.innerHTML = "";
+
+        const counts = Array(state.seriesCount + 1).fill(0);
+        let totalHoles = 0;
+        let blockedHoles = 0;
+        let totalFilled = 0;
+
+        state.brackets.forEach((b) => {
+          b.cells.forEach((row) => {
+            row.forEach((v) => {
+              totalHoles++;
+              if (v === -1) {
+                blockedHoles++;
+              } else if (v > 0 && v <= state.seriesCount) {
+                counts[v]++;
+                totalFilled++;
+              }
+            });
+          });
+        });
+
+        const usableHoles = totalHoles - blockedHoles;
+
+        // 橡皮擦單選框
+        const eraseRow = document.createElement("label");
+        eraseRow.className = "brush-row" + (state.activeBrush === 0 ? " active" : "");
+        eraseRow.innerHTML = `
+          <div class="brush-left">
+            <input type="radio" name="seriesBrush" ${state.activeBrush === 0 ? "checked" : ""} />
+            <span class="swatch" style="background:#070b14;border-style:dashed"></span>
+            <span>橡皮擦 / 空孔</span>
+          </div>
+          <span class="mono" style="font-size:10px;color:var(--text-dim)">右鍵</span>
+        `;
+        eraseRow.addEventListener("click", () => {
+          state.activeBrush = 0;
+          renderBrushList();
+        });
+        list.appendChild(eraseRow);
+
+        // 禁放著色單選框 (-1)
+        const blockRow = document.createElement("label");
+        blockRow.className = "brush-row" + (state.activeBrush === -1 ? " active" : "");
+        blockRow.innerHTML = `
+          <div class="brush-left">
+            <input type="radio" name="seriesBrush" ${state.activeBrush === -1 ? "checked" : ""} />
+            <span class="swatch" style="background:#4c0519;border-color:#f43f5e"></span>
+            <span style="color:#fda4af;font-weight:700">禁放著色 (✕)</span>
+          </div>
+          <span class="mono" style="font-size:10px;color:#fda4af">${blockedHoles} 孔</span>
+        `;
+        blockRow.addEventListener("click", () => {
+          state.activeBrush = -1;
+          renderBrushList();
+        });
+        list.appendChild(blockRow);
+
+        let allOk = true;
+        let anyOver = false;
+
+        for (let s = 1; s <= state.seriesCount; s++) {
+          const color = getColor(s);
+          const pol = state.polarity[s] || ((s % 2 === 1) ? "-" : "+");
+          const cur = counts[s];
+          const target = state.parallelTarget;
+
+          let statusHtml = "";
+          if (cur === target) {
+            statusHtml = `<span class="mono status-ok">✓ ${cur}/${target}</span>`;
+          } else if (cur > target) {
+            allOk = false;
+            anyOver = true;
+            statusHtml = `<span class="mono status-err">+${cur - target} (${cur}/${target})</span>`;
+          } else {
+            allOk = false;
+            statusHtml = `<span class="mono status-warn">-${target - cur} (${cur}/${target})</span>`;
+          }
+
+          const role = s === 1 ? " B-" : (s === state.seriesCount ? " B+" : "");
+          const row = document.createElement("label");
+          row.className = "brush-row" + (state.activeBrush === s ? " active" : "");
+          row.innerHTML = `
+            <div class="brush-left">
+              <input type="radio" name="seriesBrush" ${state.activeBrush === s ? "checked" : ""} />
+              <span class="swatch" style="background:${color}"></span>
+              <span class="mono" style="font-weight:700">S${s}${role}</span>
+              <span class="pol-pill ${pol === "+" ? "pol-pos" : "pol-neg"}">${pol === "+" ? "+紅" : "-綠"}</span>
+            </div>
+            ${statusHtml}
+          `;
+          row.addEventListener("click", () => {
+            state.activeBrush = s;
+            renderBrushList();
+          });
+          list.appendChild(row);
+        }
+
+        const targetTotal = state.seriesCount * state.parallelTarget;
+        document.getElementById("kpiCells").textContent = `${totalFilled} / ${totalHoles} / ${usableHoles}`;
+        document.getElementById("kpiTarget").textContent = String(targetTotal);
+        document.getElementById("kpiVolt").textContent =
+          `${(state.seriesCount * 3.0).toFixed(1)}V / ${(state.seriesCount * 3.7).toFixed(1)}V / ${(state.seriesCount * 4.2).toFixed(1)}V`;
+        document.getElementById("summaryText").textContent =
+          `支架: ${state.brackets.length} 塊 · 總孔位: ${totalHoles} · 可用: ${usableHoles} · 電芯: ${totalFilled}`;
+
+        const badge = document.getElementById("overallCheck");
+        if (allOk && totalFilled > 0) {
+          badge.className = "mono status-ok";
+          badge.textContent = `✓ 達成 ${state.seriesCount}S${state.parallelTarget}P`;
+        } else if (anyOver) {
+          badge.className = "mono status-err";
+          badge.textContent = "⚠ 超額";
+        } else {
+          badge.className = "mono status-warn";
+          badge.textContent = `尚缺 ${Math.max(0, targetTotal - totalFilled)} 顆`;
+        }
+      }
+
+      /* ===================== 中央畫布渲染與互動 ===================== */
+      function paintCell(bracket, r, c, value, el) {
+        if (bracket.cells[r][c] === value) return;
+        bracket.cells[r][c] = value;
+        applyCellStyle(el, value);
+        renderBrushList();
+      }
+
+      function applyCellStyle(el, val) {
+        el.classList.toggle("filled", val > 0);
+        el.classList.toggle("blocked", val === -1);
+        if (val === -1) {
+          el.style.background = "";
+          el.style.borderColor = "#f43f5e";
+          el.style.boxShadow = "none";
+          el.textContent = "✕";
+        } else if (val > 0 && val <= state.seriesCount) {
+          const pol = state.polarity[val] || "-";
+          const ring = pol === "+" ? "#ff2a55" : "#00e676";
+          el.style.background = getColor(val);
+          el.style.borderColor = ring;
+          el.style.boxShadow = `0 0 0 1.5px ${ring}`;
+          el.textContent = `S${val}`;
+        } else {
+          el.style.background = "#070b14";
+          el.style.borderColor = "#3b4f70";
+          el.style.boxShadow = "none";
+          el.textContent = "";
+        }
+      }
+
+      function renderBrackets() {
+        const layer = document.getElementById("bracketsLayer");
+        const stage = document.getElementById("stage");
+        layer.innerHTML = "";
+
+        let maxX = 820;
+        let maxY = 640;
+
+        state.brackets.forEach((b, idx) => {
+          const rows = b.cells.length;
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          const left = 24 + b.gx * CELL_PITCH;
+          const top = 24 + b.gy * CELL_PITCH;
+          const width = cols * CELL_PITCH;
+          const height = HEADER_H + rows * CELL_PITCH;
+
+          maxX = Math.max(maxX, left + width + 120);
+          maxY = Math.max(maxY, top + height + 120);
+
+          const card = document.createElement("div");
+          card.className =
+            "bracket-card" +
+            (b.uid === state.selectedBracketId ? " selected" : "") +
+            (state.bracketsLocked ? " locked" : "") +
+            (state.orderMode === "bracket" ? " order-mode-target" : "");
+          card.style.left = `${left}px`;
+          card.style.top = `${top}px`;
+          card.style.width = `${width}px`;
+          card.style.height = `${height}px`;
+
+          if (state.orderMode === "bracket") {
+            const seqIdx = state.orderSequence.indexOf(b.uid);
+            if (seqIdx !== -1) {
+              const badge = document.createElement("div");
+              badge.className = "order-badge mono";
+              badge.textContent = String(seqIdx + 1);
+              card.appendChild(badge);
+            }
+            card.addEventListener("click", (e) => {
+              e.stopPropagation();
+              recordBracketClick(b.uid);
+            });
+          }
+
+          const handle = document.createElement("div");
+          handle.className = "bracket-handle";
+
+          const title = document.createElement("span");
+          title.className = "mono";
+          title.textContent = `${state.bracketsLocked ? "🔒 " : ""}#${idx + 1} ${b.label} (${b.rotation}°)`;
+
+          const actions = document.createElement("div");
+          actions.style.display = state.bracketsLocked ? "none" : "flex";
+          actions.style.gap = "3px";
+
+          const rotBtn = document.createElement("button");
+          rotBtn.type = "button";
+          rotBtn.className = "bracket-mini-btn";
+          rotBtn.textContent = "↻";
+          rotBtn.title = "旋轉 90°";
+          rotBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+          rotBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (state.bracketsLocked) return;
+            rotateBracketCells(b);
+            state.selectedBracketId = b.uid;
+            renderBrackets();
+            renderBrushList();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "bracket-mini-btn";
+          delBtn.textContent = "✕";
+          delBtn.title = "移除支架";
+          delBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (state.bracketsLocked) return;
+            state.brackets = state.brackets.filter((item) => item.uid !== b.uid);
+            if (state.selectedBracketId === b.uid) state.selectedBracketId = null;
+            renderBrackets();
+            renderBrushList();
+          });
+
+          actions.appendChild(rotBtn);
+          actions.appendChild(delBtn);
+          handle.appendChild(title);
+          handle.appendChild(actions);
+
+          handle.addEventListener("mousedown", (e) => {
+            if (e.button !== 0 || e.shiftKey) return;
+            if (state.orderMode === "bracket") return;
+            if (state.bracketsLocked) {
+              setStatus("支架已鎖定，無法移動。如需調整請先解除「鎖定支架」。", true);
+              return;
+            }
+            e.preventDefault();
+            state.selectedBracketId = b.uid;
+            state.draggingBracket = {
+              bracket: b,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              origGx: b.gx,
+              origGy: b.gy
+            };
+            renderBrackets();
+          });
+
+          const matrix = document.createElement("div");
+          matrix.className = "bracket-matrix";
+          matrix.style.width = `${width}px`;
+          matrix.style.height = `${rows * CELL_PITCH}px`;
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const hole = document.createElement("div");
+              hole.className = "cell-hole";
+              const size = CELL_PITCH - 6;
+              hole.style.width = `${size}px`;
+              hole.style.height = `${size}px`;
+              hole.style.left = `${(c + 0.5) * CELL_PITCH}px`;
+              hole.style.top = `${(r + 0.5) * CELL_PITCH}px`;
+              applyCellStyle(hole, b.cells[r][c]);
+
+              hole.addEventListener("mousedown", (e) => {
+                // Shift + 左鍵交由 viewport 啟動框選
+                if (e.button === 0 && e.shiftKey) return;
+                e.preventDefault();
+                if (state.orderMode === "series") {
+                  const val = b.cells[r][c];
+                  if (val > 0) recordSeriesClick(val);
+                  return;
+                }
+                if (state.orderMode === "bracket") return;
+                state.selectedBracketId = b.uid;
+                state.painting = true;
+                if (e.button === 2) {
+                  state.paintErase = true;
+                  paintCell(b, r, c, 0, hole);
+                } else if (e.button === 0) {
+                  state.paintErase = false;
+                  paintCell(b, r, c, state.activeBrush, hole);
+                }
+              });
+
+              hole.addEventListener("mouseenter", () => {
+                if (!state.painting || state.marqueeSelect) return;
+                paintCell(b, r, c, state.paintErase ? 0 : state.activeBrush, hole);
+              });
+
+              hole.addEventListener("contextmenu", (e) => e.preventDefault());
+              matrix.appendChild(hole);
+            }
+          }
+
+          card.appendChild(handle);
+          card.appendChild(matrix);
+          layer.appendChild(card);
+        });
+
+        stage.style.width = `${maxX}px`;
+        stage.style.height = `${maxY}px`;
+        stage.style.transform = `scale(${state.zoom})`;
+      }
+
+      /* ===================== 座標轉換、拖曳預覽與 Shift 框選 ===================== */
+      function clientToGrid(clientX, clientY) {
+        const stage = document.getElementById("stage");
+        const rect = stage.getBoundingClientRect();
+        const x = (clientX - rect.left) / state.zoom - 24;
+        const y = (clientY - rect.top) / state.zoom - 24;
+        return {
+          gx: Math.max(0, Math.round(x / CELL_PITCH / SNAP_GRID) * SNAP_GRID),
+          gy: Math.max(0, Math.round(y / CELL_PITCH / SNAP_GRID) * SNAP_GRID)
+        };
+      }
+
+      function clientToStagePx(clientX, clientY) {
+        const stage = document.getElementById("stage");
+        const rect = stage.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left) / state.zoom,
+          y: (clientY - rect.top) / state.zoom
+        };
+      }
+
+      function showGhost(gx, gy, spec) {
+        const ghost = document.getElementById("ghostBox");
+        const dims = getOrientedDims(spec.baseCols, spec.baseRows, spec.rotation);
+        ghost.style.display = "block";
+        ghost.style.left = `${24 + gx * CELL_PITCH}px`;
+        ghost.style.top = `${24 + gy * CELL_PITCH}px`;
+        ghost.style.width = `${dims.cols * CELL_PITCH}px`;
+        ghost.style.height = `${HEADER_H + dims.rows * CELL_PITCH}px`;
+      }
+
+      function hideGhost() {
+        document.getElementById("ghostBox").style.display = "none";
+      }
+
+      function updateMarqueeBox() {
+        const box = document.getElementById("marqueeBox");
+        if (!box) return;
+        if (!state.marqueeSelect) {
+          box.style.display = "none";
+          return;
+        }
+        const { startX, startY, curX, curY } = state.marqueeSelect;
+        const x1 = Math.min(startX, curX);
+        const y1 = Math.min(startY, curY);
+        const w = Math.abs(curX - startX);
+        const h = Math.abs(curY - startY);
+        box.style.display = "block";
+        box.style.left = `${x1}px`;
+        box.style.top = `${y1}px`;
+        box.style.width = `${w}px`;
+        box.style.height = `${h}px`;
+      }
+
+      function applyMarqueeSelection() {
+        if (!state.marqueeSelect) return;
+        const { startX, startY, curX, curY } = state.marqueeSelect;
+        const x1 = Math.min(startX, curX);
+        const y1 = Math.min(startY, curY);
+        const x2 = Math.max(startX, curX);
+        const y2 = Math.max(startY, curY);
+        const radius = (CELL_PITCH - 6) / 2;
+
+        let changed = 0;
+        state.brackets.forEach((b) => {
+          const rows = b.cells.length;
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          const bLeft = 24 + b.gx * CELL_PITCH;
+          const bTop = 24 + b.gy * CELL_PITCH + HEADER_H;
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cx = bLeft + (c + 0.5) * CELL_PITCH;
+              const cy = bTop + (r + 0.5) * CELL_PITCH;
+              if (cx + radius >= x1 && cx - radius <= x2 && cy + radius >= y1 && cy - radius <= y2) {
+                if (b.cells[r][c] !== state.activeBrush) {
+                  b.cells[r][c] = state.activeBrush;
+                  changed++;
+                }
+              }
+            }
+          }
+        });
+
+        state.marqueeSelect = null;
+        updateMarqueeBox();
+        if (changed > 0) {
+          renderBrackets();
+          renderBrushList();
+          const label = state.activeBrush === -1 ? "禁放" : (state.activeBrush === 0 ? "清空" : `S${state.activeBrush}`);
+          setStatus(`已透過框選批量著色 ${changed} 個孔位為【${label}】`, false);
+        }
+      }
+
+      function setZoom(z) {
+        state.zoom = Math.min(1.6, Math.max(0.45, Number(z.toFixed(2))));
+        document.getElementById("zoomLabel").textContent = `${Math.round(state.zoom * 100)}%`;
+        renderBrackets();
+      }
+
+      function fitToViewport() {
+        const vp = document.getElementById("viewport");
+        if (!vp || !state.brackets.length) {
+          setZoom(1);
+          return;
+        }
+        let maxR = 12;
+        let maxB = 12;
+        state.brackets.forEach((b) => {
+          const rows = b.cells.length;
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          maxR = Math.max(maxR, b.gx + cols);
+          maxB = Math.max(maxB, b.gy + rows + 1);
+        });
+        const needW = maxR * CELL_PITCH + 64;
+        const needH = maxB * CELL_PITCH + 64;
+        const z = Math.min(1.15, (vp.clientWidth - 20) / needW, (vp.clientHeight - 20) / needH);
+        setZoom(z);
+        vp.scrollLeft = 0;
+        vp.scrollTop = 0;
+      }
+
+      function alignBrackets() {
+        if (state.bracketsLocked) {
+          setStatus("目前已鎖定支架，無法執行置中對齊移動。", true);
+          return;
+        }
+        if (!state.brackets.length) return;
+        const minX = Math.min(...state.brackets.map((b) => b.gx));
+        const minY = Math.min(...state.brackets.map((b) => b.gy));
+        state.brackets.forEach((b) => {
+          b.gx = Math.max(0, b.gx - minX);
+          b.gy = Math.max(0, b.gy - minY);
+        });
+        renderBrackets();
+        fitToViewport();
+        setStatus("已將支架向左上基準對齊並適應畫面", false);
+      }
+
+      /* ===================== 預設範本 (5 格垂直方向) ===================== */
+      function loadPreset(mode) {
+        if (state.bracketsLocked) {
+          setStatus("目前已鎖定支架，請先解除「鎖定支架」再載入預設範本。", true);
+          return;
+        }
+        state.seriesCount = 14;
+        state.parallelTarget = mode === "20P" ? 20 : 21;
+        document.getElementById("seriesInput").value = "14";
+        document.getElementById("parallelInput").value = String(state.parallelTarget);
+        ensurePolarity(14);
+
+        // 預設擺放方式：5 格為垂直 (5×10 為 10欄×5列，5×5 為 5欄×5列)
+        const bL1 = createBracket(PRESET_SPECS[0], 0, 6, 0);
+        const bL2 = createBracket(PRESET_SPECS[0], 0, 12, 0);
+        const bL3 = createBracket(PRESET_SPECS[0], 0, 18, 0);
+        const bR1 = createBracket(PRESET_SPECS[0], 11, 6, 0);
+        const bR2 = createBracket(PRESET_SPECS[0], 11, 12, 0);
+        const bR3 = createBracket(PRESET_SPECS[0], 11, 18, 0);
+        const bTR = createBracket(PRESET_SPECS[2], 16, 0, 0);
+
+        const p = state.parallelTarget;
+        const leftBlocks = [bL1, bL2, bL3];
+        for (let s = 1; s <= 6; s++) {
+          let placed = 0;
+          for (const blk of leftBlocks) {
+            for (let c = 0; c < blk.cells[0].length && placed < p; c++) {
+              for (let r = 0; r < blk.cells.length && placed < p; r++) {
+                if (blk.cells[r][c] === 0) {
+                  blk.cells[r][c] = s;
+                  placed++;
+                }
+              }
+            }
+          }
+        }
+
+        const rightBlocks = [bR3, bR2, bR1];
+        for (let s = 7; s <= 13; s++) {
+          let placed = 0;
+          for (const blk of rightBlocks) {
+            for (let c = blk.cells[0].length - 1; c >= 0 && placed < p; c--) {
+              for (let r = blk.cells.length - 1; r >= 0 && placed < p; r--) {
+                if (blk.cells[r][c] === 0) {
+                  blk.cells[r][c] = s;
+                  placed++;
+                }
+              }
+            }
+          }
+        }
+
+        let placed14 = 0;
+        for (let c = 0; c < bTR.cells[0].length && placed14 < p; c++) {
+          for (let r = 0; r < bTR.cells.length && placed14 < p; r++) {
+            bTR.cells[r][c] = 14;
+            placed14++;
+          }
+        }
+
+        state.brackets = [bL1, bL2, bL3, bR1, bR2, bR3, bTR];
+        state.selectedBracketId = bL1.uid;
+        renderLibrary();
+        renderBrushList();
+        renderBrackets();
+        requestAnimationFrame(fitToViewport);
+        setStatus(`已載入 14S${p}P 參考配置（5 格垂直預設方向、正交矩陣）`, false);
+      }
+
+      /* ===================== PNG 與 JSON 匯出/匯入 ===================== */
+      function exportPng() {
+        if (!state.brackets.length) {
+          setStatus("畫布尚無支架可匯出", true);
+          return;
+        }
+        const pitch = 30;
+        const hdr = 24;
+        const pad = 32;
+        let maxR = 10;
+        let maxB = 10;
+        state.brackets.forEach((b) => {
+          const rows = b.cells.length;
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          maxR = Math.max(maxR, b.gx + cols);
+          maxB = Math.max(maxB, b.gy + rows + 1);
+        });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = pad * 2 + maxR * pitch;
+        canvas.height = pad * 2 + 54 + maxB * pitch;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#070b14";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText(`電池模組電芯配置圖 (${state.seriesCount}S${state.parallelTarget}P 正交矩陣)`, pad, pad + 20);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "12px monospace";
+        ctx.fillText("頂面外環: 紅(+)正極 / 綠(-)負極 | ✕ 為禁放孔位", pad, pad + 40);
+
+        const ox = pad;
+        const oy = pad + 56;
+
+        state.brackets.forEach((b, idx) => {
+          const rows = b.cells.length;
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          const x = ox + b.gx * pitch;
+          const y = oy + b.gy * pitch;
+          const w = cols * pitch;
+          const h = hdr + rows * pitch;
+
+          ctx.fillStyle = "#162033";
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(x, y, w, h);
+          ctx.strokeRect(x, y, w, h);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "bold 11px monospace";
+          ctx.fillText(`#${idx + 1} ${b.label}`, x + 6, y + 15);
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const cx = x + (c + 0.5) * pitch;
+              const cy = y + hdr + (r + 0.5) * pitch;
+              const val = b.cells[r][c];
+              ctx.beginPath();
+              ctx.arc(cx, cy, pitch * 0.36, 0, Math.PI * 2);
+              if (val === -1) {
+                ctx.fillStyle = "#4c0519";
+                ctx.fill();
+                ctx.strokeStyle = "#f43f5e";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = "#fda4af";
+                ctx.font = "bold 9px monospace";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("✕", cx, cy);
+                ctx.textAlign = "left";
+                ctx.textBaseline = "alphabetic";
+              } else if (val > 0) {
+                ctx.fillStyle = getColor(val);
+                ctx.fill();
+                ctx.strokeStyle = (state.polarity[val] === "+") ? "#ff2a55" : "#00e676";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 8px monospace";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(`S${val}`, cx, cy);
+                ctx.textAlign = "left";
+                ctx.textBaseline = "alphabetic";
+              } else {
+                ctx.strokeStyle = "#3b4f70";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+          }
+        });
+
+        const link = document.createElement("a");
+        link.download = `Battery_Layout_${state.seriesCount}S${state.parallelTarget}P.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        setStatus("已匯出 PNG 工程圖", false);
+      }
+
+      /* ===================== 事件綁定與啟動 ===================== */
+      function bindEvents() {
+        const previewWrap = document.getElementById("previewDropWrap");
+        previewWrap.addEventListener("dragstart", (e) => {
+          if (e.dataTransfer) {
+            e.dataTransfer.setData("text/plain", String(state.selectedLibIndex));
+            e.dataTransfer.effectAllowed = "copy";
+          }
+        });
+
+        const vp = document.getElementById("viewport");
+        vp.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          const spec = state.library[state.selectedLibIndex] || state.library[0];
+          const { gx, gy } = clientToGrid(e.clientX, e.clientY);
+          showGhost(gx, gy, spec);
+        });
+
+        vp.addEventListener("dragleave", (e) => {
+          if (!vp.contains(e.relatedTarget)) hideGhost();
+        });
+
+        vp.addEventListener("drop", (e) => {
+          e.preventDefault();
+          hideGhost();
+          if (state.bracketsLocked) {
+            setStatus("目前已鎖定支架，無法新增放置支架。", true);
+            return;
+          }
+          const rawIdx = e.dataTransfer ? parseInt(e.dataTransfer.getData("text/plain"), 10) : NaN;
+          const idx = Number.isFinite(rawIdx) && state.library[rawIdx] ? rawIdx : state.selectedLibIndex;
+          const spec = state.library[idx] || state.library[0];
+          const { gx, gy } = clientToGrid(e.clientX, e.clientY);
+          const br = createBracket(spec, gx, gy, spec.rotation);
+          state.brackets.push(br);
+          state.selectedBracketId = br.uid;
+          renderBrackets();
+          renderBrushList();
+          setStatus(`已放置 ${spec.label} 支架於 (${gx}, ${gy})`, false);
+        });
+
+        vp.addEventListener("mousedown", (e) => {
+          if (e.button === 0 && e.shiftKey && !state.orderMode) {
+            e.preventDefault();
+            const pt = clientToStagePx(e.clientX, e.clientY);
+            state.marqueeSelect = { startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y };
+            updateMarqueeBox();
+          }
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          if (state.marqueeSelect) {
+            const pt = clientToStagePx(e.clientX, e.clientY);
+            state.marqueeSelect.curX = pt.x;
+            state.marqueeSelect.curY = pt.y;
+            updateMarqueeBox();
+            return;
+          }
+          if (!state.draggingBracket) return;
+          const d = state.draggingBracket;
+          const dx = Math.round((e.clientX - d.startClientX) / (CELL_PITCH * state.zoom));
+          const dy = Math.round((e.clientY - d.startClientY) / (CELL_PITCH * state.zoom));
+          d.bracket.gx = Math.max(0, d.origGx + dx);
+          d.bracket.gy = Math.max(0, d.origGy + dy);
+          renderBrackets();
+        });
+
+        window.addEventListener("mouseup", () => {
+          if (state.marqueeSelect) {
+            applyMarqueeSelection();
+          }
+          state.draggingBracket = null;
+          state.painting = false;
+          state.paintErase = false;
+        });
+
+        document.getElementById("rotateLibraryBtn").addEventListener("click", () => {
+          const item = state.library[state.selectedLibIndex];
+          if (!item) return;
+          item.rotation = (item.rotation + 90) % 360;
+          renderLibrary();
+        });
+
+        document.getElementById("addCustomBtn").addEventListener("click", () => {
+          const c = Math.min(15, Math.max(1, parseInt(document.getElementById("customCols").value, 10) || 4));
+          const r = Math.min(15, Math.max(1, parseInt(document.getElementById("customRows").value, 10) || 5));
+          state.library.push({
+            id: `custom_${c}x${r}_${Date.now()}`,
+            label: `${c}×${r}`,
+            baseCols: c,
+            baseRows: r,
+            rotation: 0
+          });
+          state.selectedLibIndex = state.library.length - 1;
+          renderLibrary();
+          setStatus(`已加入自訂 ${c}×${r} 支架至零件庫`, false);
+        });
+
+        document.getElementById("seriesInput").addEventListener("change", (e) => {
+          const v = Math.min(24, Math.max(1, parseInt(e.target.value, 10) || 14));
+          e.target.value = String(v);
+          state.seriesCount = v;
+          if (state.activeBrush > v) state.activeBrush = v;
+          ensurePolarity(v);
+          renderBrackets();
+          renderBrushList();
+        });
+
+        document.getElementById("parallelInput").addEventListener("change", (e) => {
+          const v = Math.min(60, Math.max(1, parseInt(e.target.value, 10) || 21));
+          e.target.value = String(v);
+          state.parallelTarget = v;
+          renderBrushList();
+        });
+
+        document.getElementById("preset21Btn").addEventListener("click", () => loadPreset("21P"));
+        document.getElementById("preset20Btn").addEventListener("click", () => loadPreset("20P"));
+
+        document.getElementById("lockBracketsBtn").addEventListener("click", (e) => {
+          state.bracketsLocked = !state.bracketsLocked;
+          e.target.textContent = state.bracketsLocked ? "🔒 已鎖定支架" : "🔓 鎖定支架";
+          e.target.classList.toggle("locked-active", state.bracketsLocked);
+          renderBrackets();
+          setStatus(
+            state.bracketsLocked
+              ? "已鎖定所有支架位置與旋轉（電芯著色與重排功能仍可正常運作）。"
+              : "已解除支架鎖定，可自由拖曳與旋轉支架。",
+            false
+          );
+        });
+
+        document.getElementById("manualBracketOrderBtn").addEventListener("click", startBracketOrderMode);
+        document.getElementById("manualSeriesOrderBtn").addEventListener("click", startSeriesOrderMode);
+        document.getElementById("relayoutByBracketBtn").addEventListener("click", relayoutCellsByBracketOrder);
+        document.getElementById("modeUndoBtn").addEventListener("click", undoOrderMode);
+        document.getElementById("modeApplyBtn").addEventListener("click", applyBracketOrderMode);
+        document.getElementById("modeCancelBtn").addEventListener("click", cancelOrderMode);
+
+        document.getElementById("clearPaintBtn").addEventListener("click", () => {
+          state.brackets.forEach((b) => {
+            for (let r = 0; r < b.cells.length; r++) {
+              for (let c = 0; c < b.cells[r].length; c++) {
+                if (b.cells[r][c] !== -1) b.cells[r][c] = 0;
+              }
+            }
+          });
+          renderBrackets();
+          renderBrushList();
+          setStatus("已清空所有電芯塗色（保留禁放標記）", false);
+        });
+
+        document.getElementById("flipSelectedPolBtn").addEventListener("click", () => {
+          if (state.activeBrush <= 0) {
+            setStatus("請先選擇 S1 ~ Sn 任一串數再翻轉極性", true);
+            return;
+          }
+          state.polarity[state.activeBrush] = state.polarity[state.activeBrush] === "-" ? "+" : "-";
+          renderBrackets();
+          renderBrushList();
+        });
+
+        document.getElementById("fitBtn").addEventListener("click", fitToViewport);
+        document.getElementById("alignBtn").addEventListener("click", alignBrackets);
+        document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom - 0.1));
+        document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.zoom + 0.1));
+        document.getElementById("zoomResetBtn").addEventListener("click", () => setZoom(1));
+        document.getElementById("exportPngBtn").addEventListener("click", exportPng);
+
+        document.getElementById("exportJsonBtn").addEventListener("click", () => {
+          const data = JSON.stringify({
+            seriesCount: state.seriesCount,
+            parallelTarget: state.parallelTarget,
+            polarity: state.polarity,
+            brackets: state.brackets
+          }, null, 2);
+          const blob = new Blob([data], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Battery_Pack_${state.seriesCount}S${state.parallelTarget}P.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          setStatus("已匯出 JSON 配置檔", false);
+        });
+
+        document.getElementById("importJsonInput").addEventListener("change", (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (Array.isArray(parsed.brackets)) {
+                state.seriesCount = parsed.seriesCount || 14;
+                state.parallelTarget = parsed.parallelTarget || 21;
+                state.polarity = parsed.polarity || {};
+                state.brackets = parsed.brackets;
+                ensurePolarity(state.seriesCount);
+                document.getElementById("seriesInput").value = String(state.seriesCount);
+                document.getElementById("parallelInput").value = String(state.parallelTarget);
+                renderBrackets();
+                renderBrushList();
+                fitToViewport();
+                setStatus("成功匯入 JSON 配置檔", false);
+              }
+            } catch (err) {
+              setStatus("JSON 檔案格式錯誤：" + err.message, true);
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+          if (e.key === "r" || e.key === "R") {
+            const target = state.brackets.find((b) => b.uid === state.selectedBracketId);
+            if (target && !state.bracketsLocked) {
+              rotateBracketCells(target);
+              renderBrackets();
+              renderBrushList();
+            } else {
+              const item = state.library[state.selectedLibIndex];
+              if (item) {
+                item.rotation = (item.rotation + 90) % 360;
+                renderLibrary();
+              }
+            }
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            state.activeBrush = state.activeBrush >= state.seriesCount ? -1 : state.activeBrush + 1;
+            renderBrushList();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            state.activeBrush = state.activeBrush <= -1 ? state.seriesCount : state.activeBrush - 1;
+            renderBrushList();
+          }
+        });
+
+        window.addEventListener("resize", () => {
+          fitToViewport();
+        });
+      }
+
+      try {
+        bindEvents();
+        loadPreset("21P");
+      } catch (err) {
+        setStatus("初始化發生錯誤：" + (err && err.message ? err.message : String(err)), true);
+      }
+    })();
+  </script>
+</body>
+</html>
