@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V11 重新分組版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V12 電池種類與容量版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -564,6 +564,85 @@
       margin-top: 2px;
     }
 
+    .battery-config {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .battery-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .battery-row > span:first-child,
+    .battery-row > label:first-child {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .battery-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 12px;
+    }
+
+    .volt-steppers {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .volt-stepper {
+      flex: 1;
+      min-width: 84px;
+    }
+
+    .volt-stepper > .volt-name {
+      display: block;
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stepper button {
+      flex-shrink: 0;
+      min-width: 28px;
+      padding: 4px 6px;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .stepper input {
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+      padding: 4px 2px;
+    }
+
+    .unit {
+      color: var(--text-dim);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
     .brush-list {
       flex: 1;
       min-height: 0;
@@ -811,6 +890,14 @@
       </div>
       <div class="flow-section-body library-body">
         <div class="library-col">
+          <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
+            <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
+            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）；手機上點一下零件再點畫布也可放置。</div>
+            <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
+            <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
+            <div>• 手機／平板：上方工具列切換「移動／塗色／框選／擦除」模式；單指操作、雙指平移與縮放畫布。</div>
+          </div>
+
           <div class="preview-card">
             <div class="preview-top">
               <div id="previewDropWrap" class="preview-canvas-wrap" title="拖曳此縮圖至中央畫布拼裝，或點一下再點畫布放置">
@@ -828,23 +915,23 @@
           <div class="preview-card">
             <div style="font-size:11px;font-weight:700;color:var(--text-muted)">自訂支架尺寸 (欄 × 列)</div>
             <div class="custom-row">
-              <input id="customCols" type="number" min="1" max="15" value="4" />
+              <span class="stepper" data-decimals="0">
+                <button type="button" data-step="-1" aria-label="欄數減">−</button>
+                <input id="customCols" type="number" min="1" max="15" value="4" />
+                <button type="button" data-step="1" aria-label="欄數加">+</button>
+              </span>
               <span class="mono" style="color:var(--text-dim)">×</span>
-              <input id="customRows" type="number" min="1" max="15" value="5" />
+              <span class="stepper" data-decimals="0">
+                <button type="button" data-step="-1" aria-label="列數減">−</button>
+                <input id="customRows" type="number" min="1" max="15" value="5" />
+                <button type="button" data-step="1" aria-label="列數加">+</button>
+              </span>
               <button id="addCustomBtn" type="button">加入</button>
             </div>
           </div>
         </div>
         <div class="library-col">
           <div class="preset-grid" id="presetLibrary"></div>
-
-          <div class="preview-card" style="font-size:11px;color:var(--text-muted);line-height:1.55">
-            <div style="font-weight:700;color:var(--text-main);margin-bottom:2px">操作說明</div>
-            <div>• 拖曳零件縮圖到中央畫布可磁吸放置（預設 5 格垂直）；手機上點一下零件再點畫布也可放置。</div>
-            <div>• 拖曳已放置支架的頂部握把可移動；按 <b>↻</b> 可旋轉；可按「鎖定支架」固定位置。</div>
-            <div>• 左鍵點塗、<b>Shift + 左鍵拖曳</b>可框選批量著色、右鍵清除；支援「禁放」標記。</div>
-            <div>• 手機／平板：上方工具列切換「移動／塗色／框選／擦除」模式；單指操作、雙指平移與縮放畫布。</div>
-          </div>
         </div>
       </div>
     </section>
@@ -907,6 +994,57 @@
           <button id="flipSelectedPolBtn" type="button" style="padding:2px 7px;font-size:11px">翻轉當前極性</button>
         </div>
 
+        <div class="battery-config">
+          <div class="battery-row">
+            <label for="batteryTypeSelect">電池種類</label>
+            <select id="batteryTypeSelect">
+              <option value="nmc" selected>鋰三元 (NMC)</option>
+              <option value="lfp">磷酸鐵鋰 (LFP)</option>
+              <option value="lto">鈦酸鋰 (LTO)</option>
+              <option value="nimh">鎳氫 (NiMH)</option>
+              <option value="lead">鉛酸</option>
+            </select>
+          </div>
+          <div class="battery-row">
+            <span>單顆電壓</span>
+            <div class="volt-steppers">
+              <label class="volt-stepper">
+                <span class="volt-name">最低</span>
+                <span class="stepper" data-decimals="2">
+                  <button type="button" data-step="-0.01" aria-label="最低電壓減">−</button>
+                  <input id="voltMinInput" type="number" min="0.5" max="5" step="0.01" value="3.00" />
+                  <button type="button" data-step="0.01" aria-label="最低電壓加">+</button>
+                </span>
+              </label>
+              <label class="volt-stepper">
+                <span class="volt-name">標稱</span>
+                <span class="stepper" data-decimals="2">
+                  <button type="button" data-step="-0.01" aria-label="標稱電壓減">−</button>
+                  <input id="voltNomInput" type="number" min="0.5" max="5" step="0.01" value="3.70" />
+                  <button type="button" data-step="0.01" aria-label="標稱電壓加">+</button>
+                </span>
+              </label>
+              <label class="volt-stepper">
+                <span class="volt-name">最高</span>
+                <span class="stepper" data-decimals="2">
+                  <button type="button" data-step="-0.01" aria-label="最高電壓減">−</button>
+                  <input id="voltMaxInput" type="number" min="0.5" max="5" step="0.01" value="4.20" />
+                  <button type="button" data-step="0.01" aria-label="最高電壓加">+</button>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="battery-row">
+            <span>單顆容量</span>
+            <span class="stepper" data-decimals="0" style="flex:1;min-width:0">
+              <button type="button" data-step="-50" aria-label="容量減">−</button>
+              <input id="cellCapacityInput" type="number" min="0" max="20000" step="50" value="4900" />
+              <button type="button" data-step="50" aria-label="容量加">+</button>
+            </span>
+            <span class="unit">mAh</span>
+          </div>
+        </div>
+
         <div class="kpi-grid">
           <div class="kpi-box" style="grid-column:1 / -1">
             <div class="kpi-label">已填電芯 / 總孔位 / 可用孔位 (扣除禁放)</div>
@@ -917,8 +1055,16 @@
             <div id="kpiTarget" class="kpi-val mono">294</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">三元鋰電壓區間</div>
+            <div class="kpi-label" id="kpiVoltLabel">鋰三元電壓區間</div>
             <div id="kpiVolt" class="kpi-val mono" style="font-size:11px">42.0V / 51.8V / 58.8V</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">總容量 (目標 / 實際)</div>
+            <div id="kpiCapacity" class="kpi-val mono" style="font-size:11px">102.9Ah / 102.9Ah</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">預估能量 (目標)</div>
+            <div id="kpiEnergy" class="kpi-val mono" style="font-size:11px">5.33kWh</div>
           </div>
         </div>
 
@@ -929,7 +1075,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V11 重新分組版）</span>
+      <span id="statusText">就緒（V12 電池種類與容量版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -957,9 +1103,23 @@
       const HEADER_H = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? 44 : 24;
       const SNAP_GRID = 1;
 
+      // 常見電池種類：單顆電壓預設值（最低／標稱／最高，單位 V）
+      const BATTERY_TYPES = {
+        nmc:  { label: "鋰三元",   min: 3.0,  nom: 3.7,  max: 4.2 },
+        lfp:  { label: "磷酸鐵鋰", min: 2.5,  nom: 3.2,  max: 3.65 },
+        lto:  { label: "鈦酸鋰",   min: 1.5,  nom: 2.4,  max: 2.8 },
+        nimh: { label: "鎳氫",     min: 1.0,  nom: 1.2,  max: 1.4 },
+        lead: { label: "鉛酸",     min: 1.75, nom: 2.0,  max: 2.4 },
+      };
+
       const state = {
         seriesCount: 14,
         parallelTarget: 21,
+        batteryType: "nmc", // 預設鋰三元
+        voltMin: 3.0,
+        voltNom: 3.7,
+        voltMax: 4.2,
+        cellCapacity: 4900, // mAh，鋰三元預設
         activeBrush: 1, // -1 = 禁放, 0 = 橡皮擦, 1..N = S1..Sn
         polarity: {},   // s -> '+' | '-'
         library: [
@@ -1441,8 +1601,19 @@
         const targetTotal = state.seriesCount * state.parallelTarget;
         document.getElementById("kpiCells").textContent = `${totalFilled} / ${totalHoles} / ${usableHoles}`;
         document.getElementById("kpiTarget").textContent = String(targetTotal);
+        const type = BATTERY_TYPES[state.batteryType] || BATTERY_TYPES.nmc;
+        document.getElementById("kpiVoltLabel").textContent = `${type.label}電壓區間`;
         document.getElementById("kpiVolt").textContent =
-          `${(state.seriesCount * 3.0).toFixed(1)}V / ${(state.seriesCount * 3.7).toFixed(1)}V / ${(state.seriesCount * 4.2).toFixed(1)}V`;
+          `${(state.seriesCount * state.voltMin).toFixed(1)}V / ${(state.seriesCount * state.voltNom).toFixed(1)}V / ${(state.seriesCount * state.voltMax).toFixed(1)}V`;
+        // 總容量：目標用目標並聯，實際用各串已填最少的那串（串聯受最弱一串限制）
+        const minFilled = state.seriesCount > 0 ? Math.min(...counts.slice(1)) : 0;
+        const targetAh = (state.parallelTarget * state.cellCapacity) / 1000;
+        const actualAh = (minFilled * state.cellCapacity) / 1000;
+        document.getElementById("kpiCapacity").textContent =
+          `${targetAh.toFixed(1)}Ah / ${actualAh.toFixed(1)}Ah`;
+        const energyWh = state.seriesCount * state.voltNom * targetAh;
+        document.getElementById("kpiEnergy").textContent =
+          energyWh >= 1000 ? `${(energyWh / 1000).toFixed(2)}kWh` : `${Math.round(energyWh)}Wh`;
         document.getElementById("summaryText").textContent =
           `支架: ${state.brackets.length} 塊 · 總孔位: ${totalHoles} · 可用: ${usableHoles} · 電芯: ${totalFilled}`;
 
@@ -2129,6 +2300,71 @@
         });
       }
 
+      /* ===================== V12：電池種類／電壓／容量 ===================== */
+      function syncBatteryInputs() {
+        document.getElementById("batteryTypeSelect").value = state.batteryType;
+        document.getElementById("voltMinInput").value = state.voltMin.toFixed(2);
+        document.getElementById("voltNomInput").value = state.voltNom.toFixed(2);
+        document.getElementById("voltMaxInput").value = state.voltMax.toFixed(2);
+        document.getElementById("cellCapacityInput").value = String(state.cellCapacity);
+      }
+      function readVoltages() {
+        const min = parseFloat(document.getElementById("voltMinInput").value);
+        const nom = parseFloat(document.getElementById("voltNomInput").value);
+        const max = parseFloat(document.getElementById("voltMaxInput").value);
+        state.voltMin = Number.isFinite(min) ? Math.min(5, Math.max(0.5, min)) : state.voltMin;
+        state.voltNom = Number.isFinite(nom) ? Math.min(5, Math.max(0.5, nom)) : state.voltNom;
+        state.voltMax = Number.isFinite(max) ? Math.min(5, Math.max(0.5, max)) : state.voltMax;
+        // 防呆：最低 ≤ 標稱 ≤ 最高，調過頭自動箝住
+        let didClamp = false;
+        if (state.voltMin > state.voltNom) { state.voltMin = state.voltNom; didClamp = true; }
+        if (state.voltMax < state.voltNom) { state.voltMax = state.voltNom; didClamp = true; }
+        document.getElementById("voltMinInput").value = state.voltMin.toFixed(2);
+        document.getElementById("voltNomInput").value = state.voltNom.toFixed(2);
+        document.getElementById("voltMaxInput").value = state.voltMax.toFixed(2);
+        renderBrushList();
+        if (didClamp) setStatus("已自動調整電壓範圍（最低 ≤ 標稱 ≤ 最高）", false);
+      }
+      function bindBatteryControls() {
+        document.getElementById("batteryTypeSelect").addEventListener("change", (e) => {
+          const t = BATTERY_TYPES[e.target.value] || BATTERY_TYPES.nmc;
+          state.batteryType = e.target.value;
+          state.voltMin = t.min;
+          state.voltNom = t.nom;
+          state.voltMax = t.max;
+          syncBatteryInputs();
+          renderBrushList();
+        });
+        ["voltMinInput", "voltNomInput", "voltMaxInput"].forEach((id) => {
+          document.getElementById(id).addEventListener("change", () => readVoltages());
+        });
+        document.getElementById("cellCapacityInput").addEventListener("change", (e) => {
+          const v = parseInt(e.target.value, 10);
+          state.cellCapacity = Number.isFinite(v) ? Math.min(20000, Math.max(0, v)) : state.cellCapacity;
+          e.target.value = String(state.cellCapacity);
+          renderBrushList();
+        });
+      }
+      function initSteppers() {
+        document.querySelectorAll(".stepper").forEach((wrap) => {
+          const input = wrap.querySelector("input");
+          if (!input) return;
+          wrap.querySelectorAll("button[data-step]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const step = parseFloat(btn.dataset.step);
+              const decimals = parseInt(wrap.dataset.decimals || "0", 10);
+              const min = parseFloat(input.min);
+              const max = parseFloat(input.max);
+              let v = (parseFloat(input.value) || 0) + step;
+              if (!Number.isNaN(min)) v = Math.max(min, v);
+              if (!Number.isNaN(max)) v = Math.min(max, v);
+              input.value = v.toFixed(decimals);
+              input.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+          });
+        });
+      }
+
       /* ===================== 事件綁定與啟動 ===================== */
       function bindEvents() {
         const previewWrap = document.getElementById("previewDropWrap");
@@ -2419,6 +2655,11 @@
             seriesCount: state.seriesCount,
             parallelTarget: state.parallelTarget,
             polarity: state.polarity,
+            batteryType: state.batteryType,
+            voltMin: state.voltMin,
+            voltNom: state.voltNom,
+            voltMax: state.voltMax,
+            cellCapacity: state.cellCapacity,
             brackets: state.brackets
           }, null, 2);
           const blob = new Blob([data], { type: "application/json" });
@@ -2443,6 +2684,15 @@
                 state.parallelTarget = parsed.parallelTarget || 21;
                 state.polarity = parsed.polarity || {};
                 state.brackets = parsed.brackets;
+                if (parsed.batteryType && BATTERY_TYPES[parsed.batteryType]) {
+                  const t = BATTERY_TYPES[parsed.batteryType];
+                  state.batteryType = parsed.batteryType;
+                  state.voltMin = Number.isFinite(parsed.voltMin) ? parsed.voltMin : t.min;
+                  state.voltNom = Number.isFinite(parsed.voltNom) ? parsed.voltNom : t.nom;
+                  state.voltMax = Number.isFinite(parsed.voltMax) ? parsed.voltMax : t.max;
+                  state.cellCapacity = Number.isFinite(parsed.cellCapacity) ? parsed.cellCapacity : state.cellCapacity;
+                  syncBatteryInputs();
+                }
                 ensurePolarity(state.seriesCount);
                 document.getElementById("seriesInput").value = String(state.seriesCount);
                 document.getElementById("parallelInput").value = String(state.parallelTarget);
@@ -2493,6 +2743,8 @@
       try {
         bindEvents();
         initSections();
+        bindBatteryControls();
+        initSteppers();
         loadPreset("21P");
       } catch (err) {
         setStatus("初始化發生錯誤：" + (err && err.message ? err.message : String(err)), true);
