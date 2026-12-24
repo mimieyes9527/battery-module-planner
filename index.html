@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V12 電池種類與容量版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V13 長按微調＋自訂預覽版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -628,6 +628,25 @@
       padding: 4px 6px;
       font-size: 14px;
       line-height: 1;
+      /* V13：長按連續微調，按住時不觸發捲動／系統選單 */
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .custom-preview {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .custom-preview canvas {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg-soft);
     }
 
     .stepper input {
@@ -928,6 +947,10 @@
               </span>
               <button id="addCustomBtn" type="button">加入</button>
             </div>
+            <div class="custom-preview">
+              <canvas id="customPreview" width="56" height="56"></canvas>
+              <span id="customPreviewMeta" class="mono">4欄×5列 · 20 孔</span>
+            </div>
           </div>
         </div>
         <div class="library-col">
@@ -1075,7 +1098,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V12 電池種類與容量版）</span>
+      <span id="statusText">就緒（V13 長按微調＋自訂預覽版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -2345,21 +2368,56 @@
           renderBrushList();
         });
       }
+      /* V13：自訂支架即時預覽（欄列一改就重畫，不用等按「加入」） */
+      function updateCustomPreview() {
+        const canvas = document.getElementById("customPreview");
+        const meta = document.getElementById("customPreviewMeta");
+        if (!canvas || !meta) return;
+        const c = Math.min(15, Math.max(1, parseInt(document.getElementById("customCols").value, 10) || 4));
+        const r = Math.min(15, Math.max(1, parseInt(document.getElementById("customRows").value, 10) || 5));
+        drawMatrixPreview(canvas, c, r);
+        meta.textContent = `${c}欄×${r}列 · ${c * r} 孔`;
+      }
+
       function initSteppers() {
         document.querySelectorAll(".stepper").forEach((wrap) => {
           const input = wrap.querySelector("input");
           if (!input) return;
+          const stepOnce = (btn) => {
+            const step = parseFloat(btn.dataset.step);
+            const decimals = parseInt(wrap.dataset.decimals || "0", 10);
+            const min = parseFloat(input.min);
+            const max = parseFloat(input.max);
+            let v = (parseFloat(input.value) || 0) + step;
+            if (!Number.isNaN(min)) v = Math.max(min, v);
+            if (!Number.isNaN(max)) v = Math.min(max, v);
+            input.value = v.toFixed(decimals);
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+          };
           wrap.querySelectorAll("button[data-step]").forEach((btn) => {
+            /* V13：長按連續微調。單點仍由 click 走一次（鍵盤操作也靠它）；
+               按住 400ms 後每 90ms 重複一步，放開後那次 click 要吃掉，免得再多走一步。 */
+            let holdTimer = null;
+            let didRepeat = false;
+            const stopHold = () => {
+              if (holdTimer !== null) { clearTimeout(holdTimer); holdTimer = null; }
+              if (didRepeat) setTimeout(() => { didRepeat = false; }, 600);
+            };
+            btn.addEventListener("pointerdown", () => {
+              didRepeat = false;
+              const repeat = () => {
+                didRepeat = true;
+                stepOnce(btn);
+                holdTimer = setTimeout(repeat, 90);
+              };
+              holdTimer = setTimeout(repeat, 400);
+            });
+            ["pointerup", "pointercancel", "pointerleave"].forEach((ev) =>
+              btn.addEventListener(ev, stopHold));
+            btn.addEventListener("contextmenu", (e) => e.preventDefault());
             btn.addEventListener("click", () => {
-              const step = parseFloat(btn.dataset.step);
-              const decimals = parseInt(wrap.dataset.decimals || "0", 10);
-              const min = parseFloat(input.min);
-              const max = parseFloat(input.max);
-              let v = (parseFloat(input.value) || 0) + step;
-              if (!Number.isNaN(min)) v = Math.max(min, v);
-              if (!Number.isNaN(max)) v = Math.min(max, v);
-              input.value = v.toFixed(decimals);
-              input.dispatchEvent(new Event("change", { bubbles: true }));
+              if (didRepeat) { didRepeat = false; return; }
+              stepOnce(btn);
             });
           });
         });
@@ -2580,6 +2638,13 @@
           setStatus(`已加入自訂 ${c}×${r} 支架至零件庫`, false);
         });
 
+        /* V13：自訂欄列一改，預覽圖即時跟著變（輸入、微調按鈕都會觸發 change） */
+        ["customCols", "customRows"].forEach((id) => {
+          const el = document.getElementById(id);
+          el.addEventListener("input", updateCustomPreview);
+          el.addEventListener("change", updateCustomPreview);
+        });
+
         document.getElementById("seriesInput").addEventListener("change", (e) => {
           const v = Math.min(24, Math.max(1, parseInt(e.target.value, 10) || 14));
           e.target.value = String(v);
@@ -2745,6 +2810,7 @@
         initSections();
         bindBatteryControls();
         initSteppers();
+        updateCustomPreview();
         loadPreset("21P");
       } catch (err) {
         setStatus("初始化發生錯誤：" + (err && err.message ? err.message : String(err)), true);
