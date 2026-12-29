@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V17 自適應串數顏色版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V18 畫筆清單定位版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -1143,7 +1143,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V17 自適應串數顏色版）</span>
+      <span id="statusText">就緒（V18 畫筆清單定位版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1684,6 +1684,7 @@
         // 橡皮擦單選框
         const eraseRow = document.createElement("label");
         eraseRow.className = "brush-row" + (state.activeBrush === 0 ? " active" : "");
+        eraseRow.dataset.brush = "0";
         eraseRow.innerHTML = `
           <div class="brush-left">
             <input type="radio" name="seriesBrush" ${state.activeBrush === 0 ? "checked" : ""} />
@@ -1701,6 +1702,7 @@
         // 禁放著色單選框 (-1)
         const blockRow = document.createElement("label");
         blockRow.className = "brush-row" + (state.activeBrush === -1 ? " active" : "");
+        blockRow.dataset.brush = "-1";
         blockRow.innerHTML = `
           <div class="brush-left">
             <input type="radio" name="seriesBrush" ${state.activeBrush === -1 ? "checked" : ""} />
@@ -1739,6 +1741,7 @@
           const role = s === 1 ? " B-" : (s === state.seriesCount ? " B+" : "");
           const row = document.createElement("label");
           row.className = "brush-row" + (state.activeBrush === s ? " active" : "");
+          row.dataset.brush = String(s);
           row.innerHTML = `
             <div class="brush-left">
               <input type="radio" name="seriesBrush" ${state.activeBrush === s ? "checked" : ""} />
@@ -2161,27 +2164,14 @@
         setStatus("已將支架向左上基準對齊並適應畫面", false);
       }
 
-      /* V14：上下鍵選串數時，把瀏覽框移到該串數第一顆電芯的位置 */
-      function focusBrushOnCanvas() {
-        const s = state.activeBrush;
-        if (s < 1 || !state.brackets.length) return;
-        const vp = document.getElementById("viewport");
-        if (!vp) return;
-        for (const b of state.brackets) {
-          for (let r = 0; r < b.cells.length; r++) {
-            for (let c = 0; c < b.cells[r].length; c++) {
-              if (b.cells[r][c] === s) {
-                const x = 24 + (b.gx + c) * CELL_PITCH + CELL_PITCH / 2;
-                const y = 24 + b.gy * CELL_PITCH + HEADER_H + r * CELL_PITCH + CELL_PITCH / 2;
-                const z = state.zoom;
-                vp.scrollLeft = Math.max(0, x * z - vp.clientWidth / 2);
-                vp.scrollTop = Math.max(0, y * z - vp.clientHeight / 2);
-                return;
-              }
-            }
-          }
+      /* V18：上下鍵選串數時，把畫筆清單捲到選中的那一列（V14 誤做成捲畫布，已修正） */
+      function focusBrushRow() {
+        const list = document.getElementById("brushList");
+        if (!list) return;
+        const row = list.querySelector(`.brush-row[data-brush="${state.activeBrush}"]`);
+        if (row && typeof row.scrollIntoView === "function") {
+          row.scrollIntoView({ block: "nearest" });
         }
-        // 該串尚未填任何電芯就不移動，只靠提示窗顯示
       }
 
       /* ===================== 預設範本 (5 格垂直方向) ===================== */
@@ -3043,12 +3033,12 @@
             e.preventDefault();
             state.activeBrush = state.activeBrush >= state.seriesCount ? -1 : state.activeBrush + 1;
             renderBrushList();
-            focusBrushOnCanvas();
+            focusBrushRow();
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             state.activeBrush = state.activeBrush <= -1 ? state.seriesCount : state.activeBrush - 1;
             renderBrushList();
-            focusBrushOnCanvas();
+            focusBrushRow();
           }
         });
 
