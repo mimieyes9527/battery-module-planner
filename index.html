@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V16 專案名稱＋檔名版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V17 自適應串數顏色版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -884,7 +884,7 @@
     <!-- 頂部品牌列 -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-badge mono">14S CAD</span>
+        <span class="brand-badge mono">Levi</span>
         <span>電池模組電芯排列與支架拼裝規劃器</span>
       </div>
     </header>
@@ -940,6 +940,8 @@
         <button id="manualBracketOrderBtn" type="button">電芯支架手動排序</button>
         <button id="manualSeriesOrderBtn" type="button">串數手動排序</button>
         <button id="relayoutByBracketBtn" type="button">依照目前電芯支架順序重新排列電芯</button>
+        <button id="adaptColorsBtn" type="button">🎨 自適應串數顏色</button>
+        <button id="resetColorsBtn" type="button">恢復預設顏色</button>
       </div>
     </section>
 
@@ -1141,7 +1143,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V16 專案名稱＋檔名版）</span>
+      <span id="statusText">就緒（V17 自適應串數顏色版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1180,6 +1182,7 @@
 
       const state = {
         projectName: "", // V16：專案名稱，空白時匯出檔名退回 Battery_Pack_14S21P
+        seriesColors: {}, // V17：自適應配色結果（s -> 顏色），空白時用預設輪替色
         seriesCount: 14,
         parallelTarget: 21,
         batteryType: "nmc", // 預設鋰三元
@@ -1228,7 +1231,94 @@
 
       function getColor(s) {
         if (s <= 0) return "#070b14";
+        if (state.seriesColors && state.seriesColors[s]) return state.seriesColors[s]; // V17 自適應配色
         return SERIES_COLORS[(s - 1) % SERIES_COLORS.length];
+      }
+
+      /* V17：自適應串數顏色——依畫布上實際相鄰關係（上下左右，跨支架也算）貪心配色，
+         讓相鄰串數的色相差最遠；完全不相鄰的串數可能重複用色 */
+      function hexHue(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        if (max === min) return 0;
+        const d = max - min;
+        let h;
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        return h * 60;
+      }
+
+      function hueDist(h1, h2) {
+        const d = Math.abs(h1 - h2) % 360;
+        return d > 180 ? 360 - d : d;
+      }
+
+      function adaptSeriesColors() {
+        const pos = new Map(); // "x,y" -> 串數（世界格子座標，跨支架共用）
+        state.brackets.forEach((b) => {
+          b.cells.forEach((row, r) => {
+            row.forEach((v, c) => {
+              if (v > 0) pos.set(`${b.gx + c},${b.gy + r}`, v);
+            });
+          });
+        });
+        if (!pos.size) {
+          setStatus("畫布上沒有已填色的電芯，無法自適應配色", true);
+          return;
+        }
+        const neighbors = {}; // s -> Set(相鄰串數)
+        const used = new Set();
+        pos.forEach((v, key) => {
+          used.add(v);
+          const [x, y] = key.split(",").map(Number);
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+            const u = pos.get(`${x + dx},${y + dy}`);
+            if (u && u !== v) {
+              if (!neighbors[v]) neighbors[v] = new Set();
+              if (!neighbors[u]) neighbors[u] = new Set();
+              neighbors[v].add(u);
+              neighbors[u].add(v);
+            }
+          });
+        });
+        const hues = SERIES_COLORS.map(hexHue);
+        // 鄰居多的先挑色；同樣多時串數小的先
+        const order = Array.from(used).sort((a, b) => ((neighbors[b] ? neighbors[b].size : 0) - (neighbors[a] ? neighbors[a].size : 0)) || (a - b));
+        const assigned = {}; // s -> 顏色索引
+        order.forEach((s) => {
+          // 優先選還沒人用的顏色（色盤 24 色，最多 24 串，一定夠分）；都用過了才考慮重複
+          const usedIdx = new Set(Object.values(assigned));
+          let pool = SERIES_COLORS.map((_, i) => i).filter((i) => !usedIdx.has(i));
+          if (!pool.length) pool = SERIES_COLORS.map((_, i) => i);
+          let best = pool[0], bestScore = -1;
+          pool.forEach((i) => {
+            let minNeighbor = 180; // 與已上色鄰居的最小色相差
+            let minAll = 180;      // 與所有已上色串數的最小色相差（避免跟別串撞色）
+            Object.keys(assigned).forEach((u) => {
+              const d = hueDist(hues[i], hues[assigned[u]]);
+              if (d < minAll) minAll = d;
+              if (neighbors[s] && neighbors[s].has(Number(u)) && d < minNeighbor) minNeighbor = d;
+            });
+            // 鄰居色相差優先，但跟已用顏色太近（例如只差 13 度）要扣分，避免非相鄰串數撞色
+            const score = Math.min(minNeighbor, minAll * 2);
+            if (score > bestScore) { bestScore = score; best = i; }
+          });
+          assigned[s] = best;
+        });
+        state.seriesColors = {};
+        Object.keys(assigned).forEach((s) => { state.seriesColors[s] = SERIES_COLORS[assigned[s]]; });
+        renderBrackets();
+        renderBrushList();
+        setStatus(`已自適應調整 ${Object.keys(assigned).length} 個串數的顏色，相鄰串數色相已拉開`, false);
+      }
+
+      function resetSeriesColors() {
+        state.seriesColors = {};
+        renderBrackets();
+        renderBrushList();
+        setStatus("已恢復預設串數顏色", false);
       }
 
       function ensurePolarity(count) {
@@ -2810,6 +2900,8 @@
         document.getElementById("manualBracketOrderBtn").addEventListener("click", startBracketOrderMode);
         document.getElementById("manualSeriesOrderBtn").addEventListener("click", startSeriesOrderMode);
         document.getElementById("relayoutByBracketBtn").addEventListener("click", relayoutCellsByBracketOrder);
+        document.getElementById("adaptColorsBtn").addEventListener("click", adaptSeriesColors);
+        document.getElementById("resetColorsBtn").addEventListener("click", resetSeriesColors);
         document.getElementById("modeUndoBtn").addEventListener("click", undoOrderMode);
         document.getElementById("modeApplyBtn").addEventListener("click", applyBracketOrderMode);
         document.getElementById("modeCancelBtn").addEventListener("click", cancelOrderMode);
@@ -2847,6 +2939,7 @@
         document.getElementById("exportJsonBtn").addEventListener("click", async () => {
           const data = JSON.stringify({
             projectName: state.projectName,
+            seriesColors: state.seriesColors,
             seriesCount: state.seriesCount,
             parallelTarget: state.parallelTarget,
             polarity: state.polarity,
@@ -2902,6 +2995,9 @@
                   state.projectName = String(parsed.projectName);
                   const pi = document.getElementById("projectNameInput");
                   if (pi) pi.value = state.projectName;
+                }
+                if (parsed.seriesColors && typeof parsed.seriesColors === "object") {
+                  state.seriesColors = parsed.seriesColors;
                 }
                 if (parsed.batteryType && BATTERY_TYPES[parsed.batteryType]) {
                   const t = BATTERY_TYPES[parsed.batteryType];
