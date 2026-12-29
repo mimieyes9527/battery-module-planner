@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V14 串數定位＋畫筆提示版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V15 JSON 另存＋時間戳版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -1125,7 +1125,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V14 串數定位＋畫筆提示版）</span>
+      <span id="statusText">就緒（V15 JSON 另存＋時間戳版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -2779,7 +2779,7 @@
         document.getElementById("zoomResetBtn").addEventListener("click", () => setZoom(1));
         document.getElementById("exportPngBtn").addEventListener("click", exportPng);
 
-        document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        document.getElementById("exportJsonBtn").addEventListener("click", async () => {
           const data = JSON.stringify({
             seriesCount: state.seriesCount,
             parallelTarget: state.parallelTarget,
@@ -2792,10 +2792,32 @@
             brackets: state.brackets
           }, null, 2);
           const blob = new Blob([data], { type: "application/json" });
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+          const fileName = `Battery_Pack_${state.seriesCount}S${state.parallelTarget}P_${stamp}.json`;
+          // V15：有支援存檔對話框的瀏覽器（Chrome / Edge）就跳出另存視窗讓使用者選位置；
+          // 不支援的（例如 iPhone Safari）退回直接下載，檔名一樣帶時間戳
+          if (window.showSaveFilePicker) {
+            try {
+              const handle = await window.showSaveFilePicker({
+                suggestedName: fileName,
+                types: [{ description: "JSON 配置檔", accept: { "application/json": [".json"] } }],
+              });
+              const writable = await handle.createWritable();
+              await writable.write(blob);
+              await writable.close();
+              setStatus(`已匯出 JSON 配置檔：${handle.name}`, false);
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return; // 使用者在對話框按取消
+              // 其他錯誤（例如權限）退回直接下載
+            }
+          }
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = `Battery_Pack_${state.seriesCount}S${state.parallelTarget}P.json`;
+          a.download = fileName;
           a.click();
           URL.revokeObjectURL(url);
           setStatus("已匯出 JSON 配置檔", false);
