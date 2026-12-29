@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V15 JSON 另存＋時間戳版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V16 專案名稱＋檔名版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -113,6 +113,18 @@
       color: var(--text-main);
       font-weight: 700;
       text-align: center;
+    }
+
+    /* V16：專案名稱欄位（串並數區左側） */
+    .field-chip input[type="text"] {
+      flex: 1;
+      min-width: 120px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-weight: 700;
     }
 
     button, .btn-label {
@@ -884,7 +896,7 @@
         <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
       </div>
       <div class="flow-section-body toolbar-group">
-        <button id="exportPngBtn" type="button" class="primary">匯出 PNG</button>
+        <button id="exportPngBtn" type="button" class="primary">匯出 JPG</button>
         <button id="exportJsonBtn" type="button">匯出 JSON</button>
         <label class="btn-label">
           匯入 JSON
@@ -900,6 +912,10 @@
         <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
       </div>
       <div class="flow-section-body toolbar-group">
+        <div class="field-chip" style="flex:1 1 240px;min-width:200px">
+          <span>專案名稱</span>
+          <input id="projectNameInput" type="text" placeholder="例如：戶外電源 14S21P" />
+        </div>
         <div class="field-chip">
           <span>串數 (S)</span>
           <input id="seriesInput" type="number" min="1" max="24" value="14" />
@@ -1125,7 +1141,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V15 JSON 另存＋時間戳版）</span>
+      <span id="statusText">就緒（V16 專案名稱＋檔名版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1163,6 +1179,7 @@
       };
 
       const state = {
+        projectName: "", // V16：專案名稱，空白時匯出檔名退回 Battery_Pack_14S21P
         seriesCount: 14,
         parallelTarget: 21,
         batteryType: "nmc", // 預設鋰三元
@@ -2147,7 +2164,18 @@
       }
 
       /* ===================== PNG 與 JSON 匯出/匯入 ===================== */
-      function exportPng() {
+      /* V16：匯出檔名＝專案名稱＋時間戳；專案名稱空白或清掉非法字元後為空時，退回 Battery_Pack_14S21P */
+      function exportFileName(ext) {
+        const raw = (state.projectName || "").trim();
+        const clean = raw.replace(/[\\/:*?"<>|]+/g, "_").replace(/^\.+/, "").slice(0, 100).trim();
+        const base = clean || `Battery_Pack_${state.seriesCount}S${state.parallelTarget}P`;
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        return `${base}_${stamp}.${ext}`;
+      }
+
+      async function exportPng() {
         if (!state.brackets.length) {
           setStatus("畫布尚無支架可匯出", true);
           return;
@@ -2243,11 +2271,43 @@
           }
         });
 
+        // V16：圖片改匯出 JPG；先叫出另存視窗（在使用者手勢有效時），再產生圖片寫入；
+        // 不支援的瀏覽器退回直接下載，檔名一樣是專案名稱＋時間戳
+        const fileName = exportFileName("jpg");
+        let handle = null;
+        if (window.showSaveFilePicker) {
+          try {
+            handle = await window.showSaveFilePicker({
+              suggestedName: fileName,
+              types: [{ description: "JPEG 圖片", accept: { "image/jpeg": [".jpg"] } }],
+            });
+          } catch (err) {
+            if (err && err.name === "AbortError") return; // 使用者在對話框按取消
+          }
+        }
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+        if (!blob) {
+          setStatus("匯出圖片失敗", true);
+          return;
+        }
+        if (handle) {
+          try {
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            setStatus(`已匯出圖片：${handle.name}`, false);
+            return;
+          } catch (err) {
+            // 寫入失敗退回直接下載
+          }
+        }
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.download = `Battery_Layout_${state.seriesCount}S${state.parallelTarget}P.png`;
-        link.href = canvas.toDataURL("image/png");
+        link.href = url;
+        link.download = fileName;
         link.click();
-        setStatus("已匯出 PNG 工程圖", false);
+        URL.revokeObjectURL(url);
+        setStatus("已匯出圖片", false);
       }
 
       /* ===================== V9：觸控工具模式、點放、雙指縮放 ===================== */
@@ -2726,6 +2786,11 @@
           renderBrushList();
         });
 
+        // V16：專案名稱欄位，輸入即記住，匯出 JPG／JSON 都用它當檔名
+        document.getElementById("projectNameInput").addEventListener("input", (e) => {
+          state.projectName = e.target.value;
+        });
+
         document.getElementById("preset21Btn").addEventListener("click", () => loadPreset("21P"));
         document.getElementById("preset20Btn").addEventListener("click", () => loadPreset("20P"));
 
@@ -2781,6 +2846,7 @@
 
         document.getElementById("exportJsonBtn").addEventListener("click", async () => {
           const data = JSON.stringify({
+            projectName: state.projectName,
             seriesCount: state.seriesCount,
             parallelTarget: state.parallelTarget,
             polarity: state.polarity,
@@ -2792,10 +2858,7 @@
             brackets: state.brackets
           }, null, 2);
           const blob = new Blob([data], { type: "application/json" });
-          const now = new Date();
-          const pad = (n) => String(n).padStart(2, "0");
-          const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-          const fileName = `Battery_Pack_${state.seriesCount}S${state.parallelTarget}P_${stamp}.json`;
+          const fileName = exportFileName("json");
           // V15：有支援存檔對話框的瀏覽器（Chrome / Edge）就跳出另存視窗讓使用者選位置；
           // 不支援的（例如 iPhone Safari）退回直接下載，檔名一樣帶時間戳
           if (window.showSaveFilePicker) {
@@ -2835,6 +2898,11 @@
                 state.parallelTarget = parsed.parallelTarget || 21;
                 state.polarity = parsed.polarity || {};
                 state.brackets = parsed.brackets;
+                if (parsed.projectName != null) {
+                  state.projectName = String(parsed.projectName);
+                  const pi = document.getElementById("projectNameInput");
+                  if (pi) pi.value = state.projectName;
+                }
                 if (parsed.batteryType && BATTERY_TYPES[parsed.batteryType]) {
                   const t = BATTERY_TYPES[parsed.batteryType];
                   state.batteryType = parsed.batteryType;
