@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V20 JPG 2 倍解析度版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V21 鎳片形狀評估版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -877,6 +877,59 @@
         min-height: 420px;
       }
     }
+
+    /* V21：鎳片形狀評估 */
+    .nickel-mode-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .nickel-mode-row .mini {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .nickel-mode-row .mini.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+    }
+    .nickel-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .nickel-summary { font-weight: 700; }
+    .nickel-warn { color: #f87171; font-weight: 700; }
+    .nickel-group {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .nickel-group canvas {
+      flex: none;
+      background: #070b14;
+      border-radius: 4px;
+    }
+    .nickel-group-title { font-weight: 700; }
+    .nickel-group-members { color: var(--text-muted); }
+    .nickel-note {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
@@ -942,6 +995,23 @@
         <button id="relayoutByBracketBtn" type="button">依照目前電芯支架順序重新排列電芯</button>
         <button id="adaptColorsBtn" type="button">🎨 自適應串數顏色</button>
         <button id="resetColorsBtn" type="button">恢復預設顏色</button>
+      </div>
+    </section>
+
+    <!-- 3.5 鎳片形狀評估 -->
+    <section class="flow-section" data-section="nickel">
+      <div class="flow-section-header">
+        <span>鎳片形狀評估</span>
+        <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
+      </div>
+      <div class="flow-section-body">
+        <div class="nickel-mode-row">
+          <span style="font-size:11px;color:var(--text-muted)">共用判定：</span>
+          <button id="nickelModeRotateBtn" type="button" class="mini active">僅旋轉</button>
+          <button id="nickelModeFlipBtn" type="button" class="mini">旋轉＋翻面</button>
+        </div>
+        <div id="nickelEvalBody" class="nickel-body"></div>
+        <div class="nickel-note">注意事項：總正/總負沒有在評估範圍內。</div>
       </div>
     </section>
 
@@ -1143,7 +1213,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V20 JPG 2 倍解析度版）</span>
+      <span id="statusText">就緒（V21 鎳片形狀評估版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1182,6 +1252,7 @@
 
       const state = {
         projectName: "", // V16：專案名稱，空白時匯出檔名退回 Battery_Pack_14S21P
+        nickelMode: "rotate", // V21：鎳片共用判定，rotate＝僅旋轉，rotateFlip＝旋轉＋翻面
         userZoomed: false, // V19：使用者手動縮放過（按鈕／雙指），版面變動時不再自動適應
         seriesColors: {}, // V17：自適應配色結果（s -> 顏色），空白時用預設輪替色
         seriesCount: 14,
@@ -1658,6 +1729,143 @@
       }
 
       /* ===================== 右側畫筆單選框與即時檢核 ===================== */
+      /* V21：鎳片形狀評估——只看形狀，不管電流。
+         每條串聯 S(n)+S(n+1) 的鎳片，形狀＝兩串在版面上相鄰的格子（跨支架也算），
+         再拆成 4 連通片；形狀相同（可旋轉／可翻面，依模式）就能共用同一片。 */
+      function buildWorldGrid() {
+        const grid = new Map();
+        state.brackets.forEach((b) => {
+          b.cells.forEach((row, r) => {
+            row.forEach((v, c) => {
+              if (v !== 0) grid.set(`${b.gx + c},${b.gy + r}`, v);
+            });
+          });
+        });
+        return grid;
+      }
+
+      function nickelBoundaryPieces(grid, n) {
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const boundary = new Set();
+        grid.forEach((v, key) => {
+          if (v !== n && v !== n + 1) return;
+          const [x, y] = key.split(",").map(Number);
+          const other = v === n ? n + 1 : n;
+          for (const [dx, dy] of dirs) {
+            if (grid.get(`${x + dx},${y + dy}`) === other) { boundary.add(key); break; }
+          }
+        });
+        const seen = new Set();
+        const pieces = [];
+        boundary.forEach((key) => {
+          if (seen.has(key)) return;
+          const comp = [];
+          const stack = [key];
+          seen.add(key);
+          while (stack.length) {
+            const k = stack.pop();
+            const [x, y] = k.split(",").map(Number);
+            comp.push([x, y]);
+            for (const [dx, dy] of dirs) {
+              const nk = `${x + dx},${y + dy}`;
+              if (boundary.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
+            }
+          }
+          pieces.push(comp);
+        });
+        return pieces;
+      }
+
+      /* 形狀正規化：平移＋旋轉（翻面模式再加鏡射），取字典序最小者當代表 */
+      function canonicalShape(points, allowFlip) {
+        const norm = (pts) => {
+          let minX = Infinity, minY = Infinity;
+          pts.forEach(([x, y]) => { minX = Math.min(minX, x); minY = Math.min(minY, y); });
+          return pts.map(([x, y]) => [x - minX, y - minY]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        };
+        const rots = [
+          (x, y) => [x, y],
+          (x, y) => [-y, x],
+          (x, y) => [-x, -y],
+          (x, y) => [y, -x],
+        ];
+        let best = null;
+        for (let r = 0; r < 4; r++) {
+          for (const flip of allowFlip ? [false, true] : [false]) {
+            const pts = points.map(([x, y]) => {
+              const [fx, fy] = flip ? [-x, y] : [x, y];
+              return rots[r](fx, fy);
+            });
+            const key = JSON.stringify(norm(pts));
+            if (best === null || key < best) best = key;
+          }
+        }
+        return best;
+      }
+
+      function renderNickelEval() {
+        const box = document.getElementById("nickelEvalBody");
+        if (!box) return;
+        const counts = Array(state.seriesCount + 1).fill(0);
+        state.brackets.forEach((b) => b.cells.forEach((row) => row.forEach((v) => {
+          if (v > 0 && v <= state.seriesCount) counts[v]++;
+        })));
+        const missing = [];
+        for (let s = 1; s <= state.seriesCount; s++) {
+          if (counts[s] !== state.parallelTarget) missing.push(`S${s} ${counts[s]}/${state.parallelTarget}`);
+        }
+        if (missing.length) {
+          box.innerHTML = `<div style="color:var(--text-muted)">尚未達成串並（${missing.join("、")}），填滿後自動評估鎳片形狀。</div>`;
+          return;
+        }
+        const grid = buildWorldGrid();
+        const allowFlip = state.nickelMode === "rotateFlip";
+        const groups = new Map();
+        let totalPieces = 0;
+        const noLink = [];
+        for (let n = 1; n < state.seriesCount; n++) {
+          const pieces = nickelBoundaryPieces(grid, n);
+          if (!pieces.length) { noLink.push(`S${n}+S${n + 1}`); continue; }
+          totalPieces += pieces.length;
+          pieces.forEach((pts) => {
+            const key = canonicalShape(pts, allowFlip);
+            if (!groups.has(key)) groups.set(key, { points: JSON.parse(key), members: [] });
+            groups.get(key).members.push(`S${n}+S${n + 1}`);
+          });
+        }
+        const sorted = [...groups.values()].sort((a, b) => b.members.length - a.members.length);
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let html = `<div class="nickel-summary">${state.seriesCount - 1} 條串聯，共 ${totalPieces} 片鎳片，分成 ${sorted.length} 種形狀（${allowFlip ? "旋轉＋翻面" : "僅旋轉"}判定）。</div>`;
+        if (noLink.length) {
+          html += `<div class="nickel-warn">⚠ ${noLink.join("、")}：兩串不相鄰，沒有交界格，無法用一片鎳片直接連接（需跳線或把支架靠攏）。</div>`;
+        }
+        sorted.forEach((g, gi) => {
+          const perLink = {};
+          g.members.forEach((m) => { perLink[m] = (perLink[m] || 0) + 1; });
+          const memberText = Object.entries(perLink).map(([m, c]) => c > 1 ? `${m} ×${c}` : m).join("、");
+          html += `<div class="nickel-group">
+            <canvas class="nickel-shape" width="1" height="1"></canvas>
+            <div><div class="nickel-group-title">形狀 ${letters[gi]}（${g.members.length} 片）</div>
+            <div class="nickel-group-members">共用：${memberText}</div></div>
+          </div>`;
+        });
+        box.innerHTML = html;
+        box.querySelectorAll(".nickel-group").forEach((el, gi) => {
+          const g = sorted[gi];
+          const cv = el.querySelector("canvas");
+          const pts = g.points;
+          const maxX = Math.max(...pts.map((p) => p[0]));
+          const maxY = Math.max(...pts.map((p) => p[1]));
+          const cell = 11;
+          cv.width = (maxX + 1) * cell;
+          cv.height = (maxY + 1) * cell;
+          const ctx = cv.getContext("2d");
+          if (!ctx) return;
+          ctx.fillStyle = "#38bdf8";
+          pts.forEach(([x, y]) => ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2));
+        });
+      }
+
       function renderBrushList() {
         const list = document.getElementById("brushList");
         list.innerHTML = "";
@@ -1805,6 +2013,7 @@
           badge.className = "mono status-warn";
           badge.textContent = `尚缺 ${Math.max(0, targetTotal - totalFilled)} 顆`;
         }
+        renderNickelEval(); // V21：塗色變動即時重算鎳片形狀
       }
 
       /* ===================== 中央畫布渲染與互動 ===================== */
@@ -2031,6 +2240,7 @@
         stage.style.width = `${bounds.w}px`;
         stage.style.height = `${bounds.h}px`;
         stage.style.transform = `scale(${state.zoom})`;
+        renderNickelEval(); // V21：版面變動即時重算鎳片形狀
       }
 
       /* ===================== 座標轉換、拖曳預覽與 Shift 框選 ===================== */
@@ -2893,6 +3103,24 @@
           const name = (state.projectName || "").trim();
           el.textContent = name ? `${name} / 串數 / 並聯設定` : "串數／並聯設定";
         }
+
+        // V21：鎳片共用判定模式切換
+        function syncNickelModeButtons() {
+          const r = document.getElementById("nickelModeRotateBtn");
+          const f = document.getElementById("nickelModeFlipBtn");
+          if (r) r.classList.toggle("active", state.nickelMode === "rotate");
+          if (f) f.classList.toggle("active", state.nickelMode === "rotateFlip");
+        }
+        document.getElementById("nickelModeRotateBtn").addEventListener("click", () => {
+          state.nickelMode = "rotate";
+          syncNickelModeButtons();
+          renderNickelEval();
+        });
+        document.getElementById("nickelModeFlipBtn").addEventListener("click", () => {
+          state.nickelMode = "rotateFlip";
+          syncNickelModeButtons();
+          renderNickelEval();
+        });
 
         document.getElementById("preset21Btn").addEventListener("click", () => loadPreset("21P"));
         document.getElementById("preset20Btn").addEventListener("click", () => loadPreset("20P"));
