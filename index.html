@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V18 畫筆清單定位版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V19 自適應畫布版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -908,7 +908,7 @@
     <!-- 2. 串並數 -->
     <section class="flow-section" data-section="setup">
       <div class="flow-section-header">
-        <span>串數／並聯設定</span>
+        <span id="setupTitle">串數／並聯設定</span>
         <button type="button" class="section-toggle" aria-expanded="true" aria-label="收合此區">▾</button>
       </div>
       <div class="flow-section-body toolbar-group">
@@ -1143,7 +1143,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V18 畫筆清單定位版）</span>
+      <span id="statusText">就緒（V19 自適應畫布版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1182,6 +1182,7 @@
 
       const state = {
         projectName: "", // V16：專案名稱，空白時匯出檔名退回 Battery_Pack_14S21P
+        userZoomed: false, // V19：使用者手動縮放過（按鈕／雙指），版面變動時不再自動適應
         seriesColors: {}, // V17：自適應配色結果（s -> 顏色），空白時用預設輪替色
         seriesCount: 14,
         parallelTarget: 21,
@@ -1370,6 +1371,7 @@
         }
         bracket.cells = nextCells;
         bracket.rotation = (bracket.rotation + 90) % 360;
+        fitIfOverflow();
       }
 
       /* ===================== 左側零件庫與預覽縮圖 ===================== */
@@ -1681,24 +1683,7 @@
 
         const usableHoles = totalHoles - blockedHoles;
 
-        // 橡皮擦單選框
-        const eraseRow = document.createElement("label");
-        eraseRow.className = "brush-row" + (state.activeBrush === 0 ? " active" : "");
-        eraseRow.dataset.brush = "0";
-        eraseRow.innerHTML = `
-          <div class="brush-left">
-            <input type="radio" name="seriesBrush" ${state.activeBrush === 0 ? "checked" : ""} />
-            <span class="swatch" style="background:#070b14;border-style:dashed"></span>
-            <span>橡皮擦 / 空孔</span>
-          </div>
-          <span class="mono" style="font-size:10px;color:var(--text-dim)">右鍵</span>
-        `;
-        eraseRow.addEventListener("click", () => {
-          state.activeBrush = 0;
-          renderBrushList();
-        });
-        list.appendChild(eraseRow);
-
+        // V19：禁放排在橡皮擦上面，順序與上下鍵循環一致（S14 → 禁放 → 橡皮擦 → S1）
         // 禁放著色單選框 (-1)
         const blockRow = document.createElement("label");
         blockRow.className = "brush-row" + (state.activeBrush === -1 ? " active" : "");
@@ -1716,6 +1701,24 @@
           renderBrushList();
         });
         list.appendChild(blockRow);
+
+        // 橡皮擦單選框
+        const eraseRow = document.createElement("label");
+        eraseRow.className = "brush-row" + (state.activeBrush === 0 ? " active" : "");
+        eraseRow.dataset.brush = "0";
+        eraseRow.innerHTML = `
+          <div class="brush-left">
+            <input type="radio" name="seriesBrush" ${state.activeBrush === 0 ? "checked" : ""} />
+            <span class="swatch" style="background:#070b14;border-style:dashed"></span>
+            <span>橡皮擦 / 空孔</span>
+          </div>
+          <span class="mono" style="font-size:10px;color:var(--text-dim)">右鍵</span>
+        `;
+        eraseRow.addEventListener("click", () => {
+          state.activeBrush = 0;
+          renderBrushList();
+        });
+        list.appendChild(eraseRow);
 
         let allOk = true;
         let anyOver = false;
@@ -1835,13 +1838,26 @@
         }
       }
 
+      /* V19：舞台尺寸＝支架範圍＋48px 留白（舊版寫死 820×640 且留白 120px，舞台比內容大，適應後仍有捲軸） */
+      function stageBounds() {
+        let maxRight = 0, maxBottom = 0, minLeft = Infinity, minTop = Infinity;
+        state.brackets.forEach((b) => {
+          const rows = b.cells.length, cols = b.cells[0] ? b.cells[0].length : 0;
+          const left = 24 + b.gx * CELL_PITCH;
+          const top = 24 + b.gy * CELL_PITCH;
+          minLeft = Math.min(minLeft, left);
+          minTop = Math.min(minTop, top);
+          maxRight = Math.max(maxRight, left + cols * CELL_PITCH);
+          maxBottom = Math.max(maxBottom, top + HEADER_H + rows * CELL_PITCH);
+        });
+        if (!state.brackets.length) return { minLeft: 24, minTop: 24, maxRight: 0, maxBottom: 0, w: 320, h: 240 };
+        return { minLeft, minTop, maxRight, maxBottom, w: maxRight + 48, h: maxBottom + 48 };
+      }
+
       function renderBrackets() {
         const layer = document.getElementById("bracketsLayer");
         const stage = document.getElementById("stage");
         layer.innerHTML = "";
-
-        let maxX = 820;
-        let maxY = 640;
 
         state.brackets.forEach((b, idx) => {
           const rows = b.cells.length;
@@ -1850,9 +1866,6 @@
           const top = 24 + b.gy * CELL_PITCH;
           const width = cols * CELL_PITCH;
           const height = HEADER_H + rows * CELL_PITCH;
-
-          maxX = Math.max(maxX, left + width + 120);
-          maxY = Math.max(maxY, top + height + 120);
 
           const card = document.createElement("div");
           card.className =
@@ -2014,8 +2027,9 @@
           layer.appendChild(card);
         });
 
-        stage.style.width = `${maxX}px`;
-        stage.style.height = `${maxY}px`;
+        const bounds = stageBounds();
+        stage.style.width = `${bounds.w}px`;
+        stage.style.height = `${bounds.h}px`;
         stage.style.transform = `scale(${state.zoom})`;
       }
 
@@ -2113,8 +2127,9 @@
         }
       }
 
-      function setZoom(z) {
-        state.zoom = Math.min(1.6, Math.max(0.45, Number(z.toFixed(2))));
+      function setZoom(z, manual = false) {
+        state.zoom = Math.min(1.6, Math.max(0.25, Number(z.toFixed(2))));
+        state.userZoomed = manual;
         document.getElementById("zoomLabel").textContent = `${Math.round(state.zoom * 100)}%`;
         renderBrackets();
       }
@@ -2125,26 +2140,21 @@
           setZoom(1);
           return;
         }
-        // V11：用支架實際範圍（最小～最大）計算，不再從原點算，
-        // 支架離原點再遠也不會留一大片空白
-        let minR = Infinity;
-        let minB = Infinity;
-        let maxR = 0;
-        let maxB = 0;
-        state.brackets.forEach((b) => {
-          const rows = b.cells.length;
-          const cols = b.cells[0] ? b.cells[0].length : 0;
-          minR = Math.min(minR, b.gx);
-          minB = Math.min(minB, b.gy);
-          maxR = Math.max(maxR, b.gx + cols);
-          maxB = Math.max(maxB, b.gy + rows + 1);
-        });
-        const needW = (maxR - minR) * CELL_PITCH + 64;
-        const needH = (maxB - minB) * CELL_PITCH + 64;
-        const z = Math.min(1.15, (vp.clientWidth - 20) / needW, (vp.clientHeight - 20) / needH);
+        // V19：以整個舞台尺寸計算縮放，保證適應後沒有捲軸
+        const b = stageBounds();
+        const z = Math.min(1.15, (vp.clientWidth - 8) / b.w, (vp.clientHeight - 8) / b.h);
         setZoom(z);
-        vp.scrollLeft = Math.max(0, (24 + minR * CELL_PITCH) * z - 32);
-        vp.scrollTop = Math.max(0, (24 + minB * CELL_PITCH) * z - 32);
+        vp.scrollLeft = Math.max(0, b.minLeft * z - 24);
+        vp.scrollTop = Math.max(0, b.minTop * z - 24);
+      }
+
+      /* V19：版面變動後，若內容超出畫布才重新適應；使用者手動縮放過就不動他的視角 */
+      function fitIfOverflow() {
+        const vp = document.getElementById("viewport");
+        if (!vp || !state.brackets.length || state.userZoomed) return;
+        const b = stageBounds();
+        const zNeed = Math.min(1.15, (vp.clientWidth - 8) / b.w, (vp.clientHeight - 8) / b.h);
+        if (zNeed < state.zoom) fitToViewport();
       }
 
       function alignBrackets() {
@@ -2420,6 +2430,7 @@
         state.selectedBracketId = br.uid;
         renderBrackets();
         renderBrushList();
+        fitIfOverflow();
         setStatus(`已放置 ${spec.label} 支架於 (${gx}, ${gy})`, false);
         return true;
       }
@@ -2476,7 +2487,7 @@
         const midY = (pts[0].y + pts[1].y) / 2;
         const vp = document.getElementById("viewport");
         const rect = vp.getBoundingClientRect();
-        setZoom(p.startZoom * dist / p.startDist);
+        setZoom(p.startZoom * dist / p.startDist, true);
         // 讓雙指中點下的 stage 座標盡量留在原地
         vp.scrollLeft = rect.left + p.stagePt.x * state.zoom - midX;
         vp.scrollTop = rect.top + p.stagePt.y * state.zoom - midY;
@@ -2780,6 +2791,7 @@
             }
           }
           state.draggingBracket = null;
+          if (wasDragging) fitIfOverflow();
           state.painting = false;
           state.paintErase = false;
           state.panGesture = null;
@@ -2793,6 +2805,7 @@
           state.marqueeSelect = null;
           updateMarqueeBox();
           state.draggingBracket = null;
+          fitIfOverflow();
           state.painting = false;
           state.paintErase = false;
           state.panGesture = null;
@@ -2869,7 +2882,16 @@
         // V16：專案名稱欄位，輸入即記住，匯出 JPG／JSON 都用它當檔名
         document.getElementById("projectNameInput").addEventListener("input", (e) => {
           state.projectName = e.target.value;
+          syncSetupTitle();
         });
+
+        // V19：串並數區標題帶上專案名稱
+        function syncSetupTitle() {
+          const el = document.getElementById("setupTitle");
+          if (!el) return;
+          const name = (state.projectName || "").trim();
+          el.textContent = name ? `${name} / 串數 / 並聯設定` : "串數／並聯設定";
+        }
 
         document.getElementById("preset21Btn").addEventListener("click", () => loadPreset("21P"));
         document.getElementById("preset20Btn").addEventListener("click", () => loadPreset("20P"));
@@ -2921,9 +2943,9 @@
 
         document.getElementById("fitBtn").addEventListener("click", fitToViewport);
         document.getElementById("alignBtn").addEventListener("click", alignBrackets);
-        document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom - 0.1));
-        document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.zoom + 0.1));
-        document.getElementById("zoomResetBtn").addEventListener("click", () => setZoom(1));
+        document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom - 0.1, true));
+        document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(state.zoom + 0.1, true));
+        document.getElementById("zoomResetBtn").addEventListener("click", () => setZoom(1, true));
         document.getElementById("exportPngBtn").addEventListener("click", exportPng);
 
         document.getElementById("exportJsonBtn").addEventListener("click", async () => {
@@ -2985,6 +3007,7 @@
                   state.projectName = String(parsed.projectName);
                   const pi = document.getElementById("projectNameInput");
                   if (pi) pi.value = state.projectName;
+                  syncSetupTitle();
                 }
                 if (parsed.seriesColors && typeof parsed.seriesColors === "object") {
                   state.seriesColors = parsed.seriesColors;
