@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V13 長按微調＋自訂預覽版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V14 串數定位＋畫筆提示版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -323,6 +323,7 @@
 
     /* 中央拼裝畫布 */
     .canvas-center {
+      position: relative;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -331,6 +332,31 @@
       background: var(--bg-app);
       height: 68dvh;
       min-height: 480px;
+    }
+
+    /* V14：目前畫筆小提示窗（浮在畫布右下角，不擋點擊） */
+    .brush-hint {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 6;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .brush-hint .swatch {
+      width: 12px;
+      height: 12px;
     }
 
     .canvas-bar {
@@ -1008,6 +1034,7 @@
             <div id="bracketsLayer"></div>
           </div>
         </div>
+        <div id="brushHint" class="brush-hint"></div>
       </main>
 
       <!-- 著色選項與即時檢核 -->
@@ -1098,7 +1125,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V13 長按微調＋自訂預覽版）</span>
+      <span id="statusText">就緒（V14 串數定位＋畫筆提示版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1637,6 +1664,20 @@
         const energyWh = state.seriesCount * state.voltNom * targetAh;
         document.getElementById("kpiEnergy").textContent =
           energyWh >= 1000 ? `${(energyWh / 1000).toFixed(2)}kWh` : `${Math.round(energyWh)}Wh`;
+
+        // V14：小提示窗，顯示目前畫筆（串數／橡皮擦／禁放）
+        const hint = document.getElementById("brushHint");
+        if (hint) {
+          if (state.activeBrush === -1) {
+            hint.innerHTML = `<span style="color:#fda4af">✕ 禁放著色</span>`;
+          } else if (state.activeBrush === 0) {
+            hint.innerHTML = `<span>🧽 橡皮擦</span>`;
+          } else {
+            const s = state.activeBrush;
+            const pol = state.polarity[s] || ((s % 2 === 1) ? "-" : "+");
+            hint.innerHTML = `<span class="swatch" style="background:${getColor(s)}"></span><span class="mono">S${s}</span><span class="pol-pill ${pol === "+" ? "pol-pos" : "pol-neg"}">${pol === "+" ? "+紅" : "-綠"}</span><span class="mono" style="color:var(--text-muted)">${counts[s]}/${state.parallelTarget}</span>`;
+          }
+        }
         document.getElementById("summaryText").textContent =
           `支架: ${state.brackets.length} 塊 · 總孔位: ${totalHoles} · 可用: ${usableHoles} · 電芯: ${totalFilled}`;
 
@@ -2011,6 +2052,29 @@
         renderBrackets();
         fitToViewport();
         setStatus("已將支架向左上基準對齊並適應畫面", false);
+      }
+
+      /* V14：上下鍵選串數時，把瀏覽框移到該串數第一顆電芯的位置 */
+      function focusBrushOnCanvas() {
+        const s = state.activeBrush;
+        if (s < 1 || !state.brackets.length) return;
+        const vp = document.getElementById("viewport");
+        if (!vp) return;
+        for (const b of state.brackets) {
+          for (let r = 0; r < b.cells.length; r++) {
+            for (let c = 0; c < b.cells[r].length; c++) {
+              if (b.cells[r][c] === s) {
+                const x = 24 + (b.gx + c) * CELL_PITCH + CELL_PITCH / 2;
+                const y = 24 + b.gy * CELL_PITCH + HEADER_H + r * CELL_PITCH + CELL_PITCH / 2;
+                const z = state.zoom;
+                vp.scrollLeft = Math.max(0, x * z - vp.clientWidth / 2);
+                vp.scrollTop = Math.max(0, y * z - vp.clientHeight / 2);
+                return;
+              }
+            }
+          }
+        }
+        // 該串尚未填任何電芯就不移動，只靠提示窗顯示
       }
 
       /* ===================== 預設範本 (5 格垂直方向) ===================== */
@@ -2793,10 +2857,12 @@
             e.preventDefault();
             state.activeBrush = state.activeBrush >= state.seriesCount ? -1 : state.activeBrush + 1;
             renderBrushList();
+            focusBrushOnCanvas();
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             state.activeBrush = state.activeBrush <= -1 ? state.seriesCount : state.activeBrush - 1;
             renderBrushList();
+            focusBrushOnCanvas();
           }
         });
 
