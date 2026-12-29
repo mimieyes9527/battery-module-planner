@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V21 鎳片形狀評估版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V22 鎳片聯集形狀版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -1010,6 +1010,7 @@
           <button id="nickelModeRotateBtn" type="button" class="mini active">僅旋轉</button>
           <button id="nickelModeFlipBtn" type="button" class="mini">旋轉＋翻面</button>
         </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">形狀＝兩串全部格子的聯集；支架間的空行／空列在評估時視為已合併靠攏。</div>
         <div id="nickelEvalBody" class="nickel-body"></div>
         <div class="nickel-note">注意事項：總正/總負沒有在評估範圍內。</div>
       </div>
@@ -1213,7 +1214,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V21 鎳片形狀評估版）</span>
+      <span id="statusText">就緒（V22 鎳片聯集形狀版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -1729,51 +1730,65 @@
       }
 
       /* ===================== 右側畫筆單選框與即時檢核 ===================== */
-      /* V21：鎳片形狀評估——只看形狀，不管電流。
-         每條串聯 S(n)+S(n+1) 的鎳片，形狀＝兩串在版面上相鄰的格子（跨支架也算），
-         再拆成 4 連通片；形狀相同（可旋轉／可翻面，依模式）就能共用同一片。 */
-      function buildWorldGrid() {
+      /* V22：鎳片形狀評估——只看形狀，不管電流。
+         每條串聯 S(n)+S(n+1) 的鎳片形狀＝兩串全部格子的聯集（同一片鎳片同時做並聯與串聯），
+         再拆成 4 連通片；只有同時含兩串的片才是鎳片。
+         支架合併：評估時把支架間的空行／空列靠攏，視為一個整體（例如 S3 在上支架底部、S4 在下支架頂部，
+         中間隔的空行靠攏後兩串相鄰，聯集為 2×6）。形狀相同（可旋轉／可翻面，依模式）就能共用同一片。 */
+      function mergedGrid() {
+        // 以支架 footprint 決定佔用的行／列，空行空列靠攏後重建世界座標格
+        const occX = new Set(), occY = new Set();
+        state.brackets.forEach((b) => {
+          const cols = b.cells[0] ? b.cells[0].length : 0;
+          const rows = b.cells.length;
+          for (let c = 0; c < cols; c++) occX.add(b.gx + c);
+          for (let r = 0; r < rows; r++) occY.add(b.gy + r);
+        });
+        const xs = [...occX].sort((a, b) => a - b);
+        const ys = [...occY].sort((a, b) => a - b);
+        const mx = new Map(xs.map((x, i) => [x, i]));
+        const my = new Map(ys.map((y, i) => [y, i]));
         const grid = new Map();
         state.brackets.forEach((b) => {
           b.cells.forEach((row, r) => {
             row.forEach((v, c) => {
-              if (v !== 0) grid.set(`${b.gx + c},${b.gy + r}`, v);
+              if (v !== 0) grid.set(`${mx.get(b.gx + c)},${my.get(b.gy + r)}`, v);
             });
           });
         });
         return grid;
       }
 
-      function nickelBoundaryPieces(grid, n) {
+      function nickelUnionPieces(grid, n) {
+        const cells = new Set();
+        grid.forEach((v, key) => { if (v === n || v === n + 1) cells.add(key); });
         const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        const boundary = new Set();
-        grid.forEach((v, key) => {
-          if (v !== n && v !== n + 1) return;
-          const [x, y] = key.split(",").map(Number);
-          const other = v === n ? n + 1 : n;
-          for (const [dx, dy] of dirs) {
-            if (grid.get(`${x + dx},${y + dy}`) === other) { boundary.add(key); break; }
-          }
-        });
         const seen = new Set();
         const pieces = [];
-        boundary.forEach((key) => {
+        const isolated = [];
+        cells.forEach((key) => {
           if (seen.has(key)) return;
           const comp = [];
           const stack = [key];
           seen.add(key);
+          let hasN = false, hasN1 = false;
           while (stack.length) {
             const k = stack.pop();
             const [x, y] = k.split(",").map(Number);
             comp.push([x, y]);
+            if (grid.get(k) === n) hasN = true; else hasN1 = true;
             for (const [dx, dy] of dirs) {
               const nk = `${x + dx},${y + dy}`;
-              if (boundary.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
+              if (cells.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
             }
           }
-          pieces.push(comp);
+          if (hasN && hasN1) {
+            pieces.push(comp);
+          } else {
+            isolated.push({ series: hasN ? n : n + 1, count: comp.length });
+          }
         });
-        return pieces;
+        return { pieces, isolated };
       }
 
       /* 形狀正規化：平移＋旋轉（翻面模式再加鏡射），取字典序最小者當代表 */
@@ -1818,15 +1833,17 @@
           box.innerHTML = `<div style="color:var(--text-muted)">尚未達成串並（${missing.join("、")}），填滿後自動評估鎳片形狀。</div>`;
           return;
         }
-        const grid = buildWorldGrid();
+        const grid = mergedGrid();
         const allowFlip = state.nickelMode === "rotateFlip";
         const groups = new Map();
         let totalPieces = 0;
         const noLink = [];
+        const isolatedNotes = [];
         for (let n = 1; n < state.seriesCount; n++) {
-          const pieces = nickelBoundaryPieces(grid, n);
+          const { pieces, isolated } = nickelUnionPieces(grid, n);
           if (!pieces.length) { noLink.push(`S${n}+S${n + 1}`); continue; }
           totalPieces += pieces.length;
+          isolated.forEach(({ series, count }) => isolatedNotes.push(`S${series} 有 ${count} 顆未連到 S${series === n ? n + 1 : n}`));
           pieces.forEach((pts) => {
             const key = canonicalShape(pts, allowFlip);
             if (!groups.has(key)) groups.set(key, { points: JSON.parse(key), members: [] });
@@ -1838,6 +1855,9 @@
         let html = `<div class="nickel-summary">${state.seriesCount - 1} 條串聯，共 ${totalPieces} 片鎳片，分成 ${sorted.length} 種形狀（${allowFlip ? "旋轉＋翻面" : "僅旋轉"}判定）。</div>`;
         if (noLink.length) {
           html += `<div class="nickel-warn">⚠ ${noLink.join("、")}：兩串不相鄰，沒有交界格，無法用一片鎳片直接連接（需跳線或把支架靠攏）。</div>`;
+        }
+        if (isolatedNotes.length) {
+          html += `<div class="nickel-warn">⚠ ${[...new Set(isolatedNotes)].join("、")}。</div>`;
         }
         sorted.forEach((g, gi) => {
           const perLink = {};
