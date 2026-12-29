@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>電池模組電芯排列與支架拼裝規劃器 (V19 自適應畫布版)</title>
+  <title>電池模組電芯排列與支架拼裝規劃器 (V20 JPG 2 倍解析度版)</title>
   <style>
     :root {
       --bg-app: #070b14;
@@ -1143,7 +1143,7 @@
 
     <!-- 底部狀態列 -->
     <footer id="statusBar" class="statusbar">
-      <span id="statusText">就緒（V19 自適應畫布版）</span>
+      <span id="statusText">就緒（V20 JPG 2 倍解析度版）</span>
       <span id="overallCheck" class="mono status-warn">檢核中</span>
     </footer>
   </div>
@@ -2270,9 +2270,10 @@
           setStatus("畫布尚無支架可匯出", true);
           return;
         }
-        const pitch = 30;
-        const hdr = 24;
-        const pad = 32;
+        // V20：2 倍解析度匯出（pitch 60、一格 60px；14S21P 預設約 1388×1676）
+        const pitch = 60;
+        const hdr = 48;
+        const pad = 64;
         let maxR = 10;
         let maxB = 10;
         state.brackets.forEach((b) => {
@@ -2284,22 +2285,22 @@
 
         const canvas = document.createElement("canvas");
         canvas.width = pad * 2 + maxR * pitch;
-        canvas.height = pad * 2 + 54 + maxB * pitch;
+        canvas.height = pad * 2 + 108 + maxB * pitch;
         const ctx = canvas.getContext("2d");
 
         ctx.fillStyle = "#070b14";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.fillStyle = "#f1f5f9";
-        ctx.font = "bold 18px sans-serif";
-        ctx.fillText(`電池模組電芯配置圖 (${state.seriesCount}S${state.parallelTarget}P 正交矩陣)`, pad, pad + 20);
+        ctx.font = "bold 36px sans-serif";
+        ctx.fillText(`電池模組電芯配置圖 (${state.seriesCount}S${state.parallelTarget}P 正交矩陣)`, pad, pad + 40);
 
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "12px monospace";
-        ctx.fillText("頂面外環: 紅(+)正極 / 綠(-)負極 | ✕ 為禁放孔位", pad, pad + 40);
+        ctx.font = "24px monospace";
+        ctx.fillText("頂面外環: 紅(+)正極 / 綠(-)負極 | ✕ 為禁放孔位", pad, pad + 80);
 
         const ox = pad;
-        const oy = pad + 56;
+        const oy = pad + 112;
 
         state.brackets.forEach((b, idx) => {
           const rows = b.cells.length;
@@ -2311,13 +2312,13 @@
 
           ctx.fillStyle = "#162033";
           ctx.strokeStyle = "#475569";
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 3;
           ctx.fillRect(x, y, w, h);
           ctx.strokeRect(x, y, w, h);
 
           ctx.fillStyle = "#cbd5e1";
-          ctx.font = "bold 11px monospace";
-          ctx.fillText(`#${idx + 1} ${b.label}`, x + 6, y + 15);
+          ctx.font = "bold 22px monospace";
+          ctx.fillText(`#${idx + 1} ${b.label}`, x + 12, y + 30);
 
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
@@ -2330,10 +2331,10 @@
                 ctx.fillStyle = "#4c0519";
                 ctx.fill();
                 ctx.strokeStyle = "#f43f5e";
-                ctx.lineWidth = 1.5;
+                ctx.lineWidth = 3;
                 ctx.stroke();
                 ctx.fillStyle = "#fda4af";
-                ctx.font = "bold 9px monospace";
+                ctx.font = "bold 18px monospace";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillText("✕", cx, cy);
@@ -2343,10 +2344,10 @@
                 ctx.fillStyle = getColor(val);
                 ctx.fill();
                 ctx.strokeStyle = (state.polarity[val] === "+") ? "#ff2a55" : "#00e676";
-                ctx.lineWidth = 2;
+                ctx.lineWidth = 4;
                 ctx.stroke();
                 ctx.fillStyle = "#ffffff";
-                ctx.font = "bold 8px monospace";
+                ctx.font = "bold 16px monospace";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillText(`S${val}`, cx, cy);
@@ -2354,7 +2355,7 @@
                 ctx.textBaseline = "alphabetic";
               } else {
                 ctx.strokeStyle = "#3b4f70";
-                ctx.lineWidth = 1;
+                ctx.lineWidth = 2;
                 ctx.stroke();
               }
             }
